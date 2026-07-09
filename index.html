@@ -1559,7 +1559,7 @@ function levelSolids(faces, l, z){
       boxFaces(faces, c, z + seg.z0, z + seg.z1, wallCol, wallTop);
     }
     // opening fillers
-    for (const o of l.openings.filter(o => o.wallId === w.id)){
+    if (state.layers.openings) for (const o of l.openings.filter(o => o.wallId === w.id)){
       const A = pointAtT(w, o.pos - o.width / 2), B = pointAtT(w, o.pos + o.width / 2);
       const th = o.type === 'door' ? 1.5 : 1;
       const c = [
@@ -1580,7 +1580,7 @@ function levelSolids(faces, l, z){
 
   // corner posts fill the notch where two wall boxes meet at a shared endpoint
   const posts = new Map();
-  for (const w of l.walls){
+  if (state.layers.walls) for (const w of l.walls){
     for (const [x, y] of [[w.x1, w.y1], [w.x2, w.y2]]){
       const key = Math.round(x * 2) + ',' + Math.round(y * 2);
       const e = posts.get(key) || { x, y, t: 0, h: 0, count: 0 };
@@ -1600,7 +1600,7 @@ function levelSolids(faces, l, z){
   }
 
   // staircases: one solid box per tread + landing, climbing from this floor
-  for (const st of l.stairs){
+  if (state.layers.stairs) for (const st of l.stairs){
     const L = stairLayout(st);
     const a = st.rot * Math.PI / 180;
     const cos = Math.cos(a), sin = Math.sin(a);
@@ -1718,7 +1718,9 @@ function wallSegments(w, lvl){
   const l = lvl || activeLevel();
   const len = lengthOf(w);
   const H = heightOf(w.height || l.height).inches;
-  const ops = l.openings.filter(o => o.wallId === w.id).sort((a, b) => a.pos - b.pos);
+  // hidden openings layer = solid walls
+  const ops = (state.layers.openings ? l.openings : [])
+    .filter(o => o.wallId === w.id).sort((a, b) => a.pos - b.pos);
   const segs = [];
   let cur = 0;
   for (const o of ops){
@@ -2285,7 +2287,139 @@ function evtScreen(e){
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 
-canvas.addEventListener('contextmenu', e => e.preventDefault());
+/* ---------------- Right-click context menu ---------------- */
+const ctxMenu = $('ctxMenu');
+let ctxState = null; // { x, y, hit } of the open menu
+function hideCtxMenu(){ ctxMenu.style.display = 'none'; ctxState = null; }
+document.addEventListener('mousedown', e => {
+  if (!e.target.closest('#ctxMenu')) hideCtxMenu();
+});
+window.addEventListener('blur', hideCtxMenu);
+
+function cmEl(cls, text){
+  const d = document.createElement('div');
+  d.className = cls;
+  if (text) d.textContent = text;
+  return d;
+}
+function cmItem(label, fn, danger){
+  const d = cmEl('cm-item' + (danger ? ' danger' : ''), label);
+  d.addEventListener('click', () => { hideCtxMenu(); fn(); });
+  return d;
+}
+// a row of choice chips; picking one applies it and keeps the menu open
+function cmChips(options, isOn, apply){
+  const row = cmEl('cm-chips');
+  for (const o of options){
+    const c = cmEl('cm-chip' + (isOn(o) ? ' on' : ''), o.label);
+    c.addEventListener('click', () => {
+      apply(o);
+      if (ctxState) showCtxMenu(ctxState.x, ctxState.y, ctxState.hit);
+    });
+    row.appendChild(c);
+  }
+  return row;
+}
+function showCtxMenu(x, y, hit){
+  ctxState = { x, y, hit };
+  const { type, obj } = hit;
+  ctxMenu.innerHTML = '';
+  const add = el => ctxMenu.appendChild(el);
+  const chg = fn => { mutate(() => fn(obj)); if (state.selected) renderProps(); };
+
+  if (type === 'multi'){
+    add(cmEl('cm-title', hit.items.length + ' items selected'));
+    add(cmItem('Delete all', () => { mutate(() => removeObject(hit)); select(null); }, true));
+  } else if (type === 'wall'){
+    add(cmEl('cm-title', 'Wall — ' + fmtFI(lengthOf(obj))));
+    add(cmEl('cm-title', 'Stud'));
+    add(cmChips(STUDS, o => o.id === obj.stud, o => chg(w => w.stud = o.id)));
+    add(cmEl('cm-title', 'Wall height'));
+    add(cmChips(HEIGHTS, o => o.id === (obj.height || activeLevel().height), o => chg(w => w.height = o.id)));
+    add(cmEl('cm-sep'));
+    add(cmItem('Set exact length…', () => {
+      const v = parseLen(prompt('Wall length:', fmtFI(lengthOf(obj))));
+      if (v && v > 1) chg(w => {
+        const u = wallVec(w);
+        w.x2 = w.x1 + u.ux * v;
+        w.y2 = w.y1 + u.uy * v;
+      });
+    }));
+  } else if (type === 'opening' && obj.type === 'door'){
+    add(cmEl('cm-title', 'Door — ' + fmtFI(obj.width)));
+    add(cmEl('cm-title', 'Width'));
+    add(cmChips(DOOR_WIDTHS, o => +o.id === obj.width, o => chg(d => {
+      d.width = +o.id;
+      const w = doc.walls.find(x => x.id === d.wallId);
+      if (w) clampOpening(d, w);
+    })));
+    add(cmEl('cm-sep'));
+    add(cmItem('Flip swing (in ↔ out)', () => chg(d => d.swing = d.swing === -1 ? 1 : -1)));
+    add(cmItem('Flip hinge (left ↔ right)', () => chg(d => d.hinge = d.hinge === -1 ? 1 : -1)));
+  } else if (type === 'opening'){
+    add(cmEl('cm-title', 'Window — ' + fmtFI(obj.width)));
+    add(cmEl('cm-title', 'Width'));
+    add(cmChips(WIN_WIDTHS, o => +o.id === obj.width, o => chg(wn => {
+      wn.width = +o.id;
+      const w = doc.walls.find(x => x.id === wn.wallId);
+      if (w) clampOpening(wn, w);
+    })));
+    add(cmEl('cm-title', 'Window height'));
+    add(cmChips(WIN_HEIGHTS, o => +o.id === (obj.winH || 48), o => chg(wn => wn.winH = +o.id)));
+  } else if (type === 'room'){
+    add(cmEl('cm-title', obj.name + ' — ' + (polyArea(obj.pts) / 144).toFixed(1) + ' ft²'));
+    add(cmEl('cm-title', 'Floor'));
+    add(cmChips(FLOORS, o => o.id === obj.floor, o => chg(r => r.floor = o.id)));
+    add(cmEl('cm-sep'));
+    add(cmItem('Rename…', () => {
+      const n = prompt('Room name:', obj.name);
+      if (n !== null && n.trim()) chg(r => r.name = n.trim());
+    }));
+  } else if (type === 'stair'){
+    add(cmEl('cm-title', 'Staircase'));
+    add(cmEl('cm-title', 'Type'));
+    add(cmChips(STAIR_KINDS, o => o.id === obj.kind, o => chg(st => st.kind = o.id)));
+    add(cmEl('cm-sep'));
+    add(cmItem('Rotate 90°', () => chg(st => st.rot = (st.rot + 90) % 360)));
+    if (obj.kind !== 'straight')
+      add(cmItem('Turn direction: ' + (obj.turn === 'left' ? 'left ↰' : 'right ↱') + ' — switch',
+        () => chg(st => st.turn = st.turn === 'left' ? 'right' : 'left')));
+  } else if (type === 'text'){
+    add(cmEl('cm-title', 'Text label'));
+    add(cmItem('Edit text…', () => {
+      const t = prompt('Edit text:', obj.text);
+      if (t !== null && t.trim()) chg(o2 => o2.text = t.trim());
+    }));
+  } else if (type === 'dim'){
+    add(cmEl('cm-title', 'Dimension — ' + fmtFI(Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1))));
+  }
+  if (type !== 'multi'){
+    add(cmEl('cm-sep'));
+    add(cmItem('Delete', () => { mutate(() => removeObject(hit)); select(null); }, true));
+  }
+  ctxMenu.style.display = 'block';
+  // clamp inside the viewport
+  ctxMenu.style.left = '0px';
+  ctxMenu.style.top = '0px';
+  const r = ctxMenu.getBoundingClientRect();
+  ctxMenu.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  ctxMenu.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 8)) + 'px';
+}
+
+canvas.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (state.view !== '2d') return; // 3D uses right-drag to pan
+  const p = evtWorld(e);
+  const hit = pickAt(p.x, p.y);
+  if (!hit){ hideCtxMenu(); return; }
+  // right-clicking inside a multi-selection targets the whole group
+  if (state.selected && state.selected.type === 'multi' && isSel(hit.type, hit.obj)){
+    showCtxMenu(e.clientX, e.clientY, state.selected);
+    return;
+  }
+  select(hit);
+  showCtxMenu(e.clientX, e.clientY, hit);
+});
 
 // release keyboard focus after clicking buttons/dropdowns so shortcuts keep working
 document.addEventListener('click', e => {
@@ -2772,6 +2906,7 @@ canvas.addEventListener('dblclick', e => {
 
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
+  hideCtxMenu();
   if (state.view === '3d'){
     state.cam.dist = Math.max(60, Math.min(6000, state.cam.dist * (e.deltaY > 0 ? 1.1 : 1 / 1.1)));
     draw();
@@ -2943,6 +3078,7 @@ document.querySelectorAll('.card[data-tool]').forEach(t =>
   t.addEventListener('click', () => setTool(t.dataset.tool)));
 function setTool(tool){
   if (activeLevel().kind === 'roof' && ROOF_BLOCKED.includes(tool)) tool = 'select';
+  hideCtxMenu();
   state.tool = tool;
   state.stairGhost = null;
   state.drawing = null; state.roomDrag = null; state.dimStart = null; state.hoverOpening = null;
@@ -3102,6 +3238,41 @@ function renderRoofProps(){
   $('rfRidge').addEventListener('change', e => mutateLevels(() => activeLevel().roof.ridge = e.target.value));
 }
 
+/* ---------------- Layers panel ---------------- */
+const LAYER_DEFS = [
+  ['rooms',    'Rooms & floors'],
+  ['walls',    'Walls'],
+  ['openings', 'Doors & windows'],
+  ['stairs',   'Stairs'],
+  ['dims',     'Dimensions'],
+  ['texts',    'Text labels'],
+  ['grid',     'Grid'],
+];
+function renderLayersPanel(){
+  $('layersBody').innerHTML = LAYER_DEFS.map(([id, label]) =>
+    '<label class="layer-row' + (state.layers[id] ? '' : ' off') + '">'
+    + '<input type="checkbox" data-layer="' + id + '"' + (state.layers[id] ? ' checked' : '') + '>'
+    + '<span class="nm">' + label + '</span><span class="cnt" id="lcnt-' + id + '"></span></label>').join('');
+  $('layersBody').querySelectorAll('input[data-layer]').forEach(cb =>
+    cb.addEventListener('change', () => {
+      state.layers[cb.dataset.layer] = cb.checked;
+      cb.closest('.layer-row').classList.toggle('off', !cb.checked);
+      autosave();
+      draw();
+    }));
+  updateLayerCounts();
+}
+function updateLayerCounts(){
+  const counts = {
+    rooms: doc.rooms.length, walls: doc.walls.length, openings: doc.openings.length,
+    stairs: doc.stairs.length, dims: doc.dims.length, texts: doc.texts.length, grid: '',
+  };
+  for (const [id] of LAYER_DEFS){
+    const el = $('lcnt-' + id);
+    if (el) el.textContent = counts[id] || '';
+  }
+}
+
 $('addStory').addEventListener('click', () => addLevel('floor'));
 $('addRoof').addEventListener('click', () => addLevel('roof'));
 $('addBasement').addEventListener('click', () => addLevel('basement'));
@@ -3241,6 +3412,7 @@ window.addEventListener('keydown', e => {
   if (TOOL_KEYS[k]) setTool(TOOL_KEYS[k]);
   else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
   else if (e.key === 'Escape'){
+    hideCtxMenu();
     if (state.view === 'framing' || state.view === 'elev'){ enter2d(); return; }
     state.drawing = null; state.roomDrag = null; state.dimStart = null;
     state.hoverOpening = null; state.stairGhost = null; state.marquee = null;
@@ -3285,6 +3457,7 @@ function updateTotArea(){
   $('totArea').innerHTML = sqft > 0
     ? 'Total: <b>' + sqft.toFixed(0) + ' ft²</b> · ' + n + ' level' + (n === 1 ? '' : 's')
     : '';
+  updateLayerCounts();
 }
 function updatePlanInfo(){
   const el = $('planInfo');
@@ -3337,7 +3510,7 @@ function serialize(){
     doc,
     settings: { scale: state.scale, grid: state.grid, stud: state.stud,
       doorW: state.doorW, winW: state.winW, joist: state.joist, joistOC: state.joistOC,
-      showUnder: state.showUnder, xray: state.xray },
+      showUnder: state.showUnder, xray: state.xray, layers: state.layers },
   });
 }
 function autosave(){ try { localStorage.setItem(LS_KEY, serialize()); } catch (_){} }
@@ -3394,8 +3567,10 @@ function applyLoaded(newDoc, settings){
     if (settings.joistOC) state.joistOC = settings.joistOC;
     if (settings.showUnder !== undefined) state.showUnder = !!settings.showUnder;
     if (settings.xray !== undefined) state.xray = !!settings.xray;
+    if (settings.layers) Object.assign(state.layers, settings.layers);
   }
   renderLevels();
+  renderLayersPanel();
   syncSettingsUi();
 }
 function syncSettingsUi(){
@@ -3512,6 +3687,7 @@ $('btnPrint').addEventListener('click', () => {
 load();
 restoreHist();
 renderLevels();
+renderLayersPanel();
 renderElevBar();
 syncSettingsUi();
 setTool('room');
