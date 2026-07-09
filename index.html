@@ -1,0 +1,3523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BluPrint — Home Designer</title>
+<style>
+  :root {
+    --bg: #eef1f5;
+    --panel: #ffffff;
+    --line: #e3e8ef;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --accent: #2f6fed;
+    --accent-soft: #e8effd;
+    --danger: #e05252;
+    --paper: #fafbfd;
+    --shadow: 0 1px 3px rgba(16,24,40,.08), 0 4px 14px rgba(16,24,40,.06);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 13px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    display: grid;
+    grid-template-rows: 52px 1fr;
+    grid-template-columns: 232px 1fr 244px;
+    grid-template-areas: "top top top" "side stage right";
+    height: 100vh;
+    overflow: hidden;
+  }
+  #right {
+    grid-area: right;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+    overflow-y: auto;
+    padding-bottom: 20px;
+  }
+  .layer-row {
+    display: flex; align-items: center; gap: 8px; padding: 5px 2px;
+    font-size: 12.5px; cursor: pointer; user-select: none; border-radius: 6px;
+  }
+  .layer-row:hover { background: #f5f8fc; }
+  .layer-row input { width: 14px; height: 14px; accent-color: var(--accent); flex: none; }
+  .layer-row .cnt { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .layer-row.off span.nm { color: var(--muted); text-decoration: line-through; }
+
+  /* ============ Top bar ============ */
+  #topbar {
+    grid-area: top;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px;
+    padding: 0 14px;
+    z-index: 20;
+  }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; letter-spacing: .2px; }
+  .logo .mark {
+    width: 26px; height: 26px; border-radius: 7px;
+    background: linear-gradient(135deg, #2f6fed, #6ea8ff);
+    display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 800;
+  }
+  #projName {
+    border: 1px solid transparent; border-radius: 7px; padding: 6px 10px;
+    font: 600 13px/1 inherit; color: var(--ink); background: transparent; width: 190px;
+  }
+  #projName:hover { border-color: var(--line); }
+  #projName:focus { border-color: var(--accent); outline: none; background: #fff; }
+
+  .tb-group { display: flex; align-items: center; gap: 6px; }
+  .tb-sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+  .spacer { flex: 1; }
+
+  .icon-btn {
+    height: 32px; min-width: 32px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    cursor: pointer; font: 500 12.5px/1 inherit; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .icon-btn:hover { border-color: #c9d3e0; background: #f7f9fc; }
+  .icon-btn:disabled { opacity: .4; cursor: default; }
+  .icon-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .icon-btn.primary:hover { background: #2a63d4; }
+
+  #viewToggle {
+    display: flex; background: #eef1f6; border-radius: 9px; padding: 3px; gap: 2px;
+  }
+  #viewToggle button {
+    border: none; background: transparent; padding: 6px 13px; border-radius: 7px;
+    font: 600 12.5px/1 inherit; color: var(--muted); cursor: pointer; white-space: nowrap;
+  }
+  #viewToggle button.active { background: #fff; color: var(--accent); box-shadow: var(--shadow); }
+
+  #totArea { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  #totArea b { color: var(--ink); }
+
+  /* ============ Sidebar ============ */
+  #side {
+    grid-area: side;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+    padding-bottom: 20px;
+  }
+  .sec { padding: 12px 12px 4px; }
+  .sec h2 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .7px;
+    color: var(--muted); margin: 0 0 8px; font-weight: 700;
+  }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .card {
+    border: 1px solid var(--line); border-radius: 10px; background: #fff;
+    padding: 9px 6px 7px; text-align: center; cursor: pointer; user-select: none;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: border-color .1s, box-shadow .1s;
+  }
+  .card:hover { border-color: #b9c8e2; box-shadow: var(--shadow); }
+  .card.active { border-color: var(--accent); background: var(--accent-soft); }
+  .card svg { width: 22px; height: 22px; color: #44506a; }
+  .card.active svg { color: var(--accent); }
+  .card span { font-size: 11px; color: var(--ink); font-weight: 500; }
+
+  /* Level stack — listed top-of-building first */
+  #levelList { display: flex; flex-direction: column; gap: 5px; }
+  .lvl {
+    display: flex; align-items: center; gap: 3px; padding: 6px 6px 6px 9px;
+    border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer;
+  }
+  .lvl:hover { border-color: #b9c8e2; }
+  .lvl.active { border-color: var(--accent); background: var(--accent-soft); }
+  .lvl.off { opacity: .45; }
+  .lvl .nm { flex: 1; min-width: 0; }
+  .lvl .nm b { display: block; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lvl .nm span { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .lvl .mini {
+    width: 21px; height: 21px; flex: none; padding: 0; border-radius: 6px;
+    border: 1px solid transparent; background: transparent; color: var(--muted);
+    cursor: pointer; font-size: 11px; line-height: 1; display: grid; place-items: center;
+  }
+  .lvl .mini:hover { border-color: var(--line); background: #f4f7fb; color: var(--ink); }
+  .lvl .mini.del:hover { border-color: var(--danger); color: var(--danger); }
+  .btn.sm { padding: 6px 4px; font-size: 11.5px; }
+  #roofProps:empty { display: none; }
+  #roofProps { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); }
+
+  label.field { display: block; margin: 8px 0 3px; color: var(--muted); font-size: 11px; }
+  select, input[type=text], input[type=number] {
+    width: 100%; padding: 6px 8px; border-radius: 8px; background: #fff;
+    color: var(--ink); border: 1px solid var(--line); font: inherit;
+  }
+  select:focus, input:focus { border-color: var(--accent); outline: none; }
+  .row { display: flex; gap: 7px; }
+  .row > * { flex: 1; }
+  .check { display: inline-flex; align-items: center; gap: 6px; margin: 6px 8px 0 0; cursor: pointer; font-size: 12px; color: var(--ink); }
+  .check input { width: 14px; height: 14px; accent-color: var(--accent); }
+
+  /* ============ Stage ============ */
+  #stage { grid-area: stage; position: relative; overflow: hidden; background: var(--paper); }
+  /* width/height 100% pins the canvas CSS size to the stage — without it, the
+     high-DPI backing store (width attr × devicePixelRatio) inflates the element
+     and everything lands offset toward the bottom-right on scaled displays */
+  canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  #toolHint {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6;
+    background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 20px;
+    padding: 6px 16px; color: var(--muted); font-size: 12px; pointer-events: none;
+    box-shadow: var(--shadow); white-space: nowrap; backdrop-filter: blur(4px);
+  }
+  #toolHint b { color: var(--ink); }
+
+  #elevBar {
+    position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 7;
+    display: none; gap: 2px; padding: 4px;
+    background: rgba(255,255,255,.95); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: var(--shadow); backdrop-filter: blur(4px);
+  }
+  #elevBar.show { display: flex; }
+  #elevBar button {
+    border: none; background: transparent; padding: 6px 13px; border-radius: 7px;
+    font: 600 12px/1 inherit; color: var(--muted); cursor: pointer;
+  }
+  #elevBar button:hover { background: #f2f5fa; color: var(--ink); }
+  #elevBar button.active { background: var(--accent-soft); color: var(--accent); }
+
+  #hud {
+    position: absolute; left: 12px; bottom: 12px; z-index: 6;
+    background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 10px;
+    padding: 7px 12px; color: var(--muted); font-size: 12px;
+    font-variant-numeric: tabular-nums; pointer-events: none;
+    display: flex; gap: 14px; box-shadow: var(--shadow); white-space: nowrap;
+  }
+  #hud b { color: var(--ink); font-weight: 600; }
+
+  #zoomctl { position: absolute; right: 12px; bottom: 12px; z-index: 6; display: flex; gap: 6px; }
+  #zoomctl button {
+    width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line);
+    background: rgba(255,255,255,.95); color: var(--ink); cursor: pointer; font-size: 17px;
+    box-shadow: var(--shadow);
+  }
+  #zoomctl button:hover { border-color: var(--accent); color: var(--accent); }
+
+  #scalebar {
+    position: absolute; left: 12px; top: 12px; z-index: 6;
+    background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 10px 6px; box-shadow: var(--shadow);
+  }
+  #scalebar .bar { height: 6px; border: 1px solid var(--ink); border-top: none; position: relative; }
+  #scalebar .bar::before, #scalebar .bar::after {
+    content:''; position:absolute; top:-4px; width:1px; height:10px; background:var(--ink);
+  }
+  #scalebar .bar::before { left: 0; }
+  #scalebar .bar::after { right: 0; }
+  #scalebar .lbl { color: var(--muted); font-size: 11px; margin-top: 3px; text-align: center; }
+
+  /* Selection properties — docked in the right panel */
+  #props { display: none; border-top: 1px solid var(--line); }
+  #props.show { display: block; }
+  #props .prop-line { display: flex; justify-content: space-between; padding: 2px 0; font-size: 12px; color: var(--muted); }
+  #props .prop-line b { color: var(--ink); font-weight: 600; }
+
+  /* Right-click context menu */
+  #ctxMenu {
+    position: fixed; z-index: 60; display: none; min-width: 184px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(16,24,40,.18); padding: 6px; font-size: 12px;
+  }
+  #ctxMenu .cm-title {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px;
+    color: var(--muted); padding: 4px 8px 2px; font-weight: 700;
+  }
+  #ctxMenu .cm-item {
+    padding: 6px 8px; border-radius: 6px; cursor: pointer;
+    display: flex; justify-content: space-between; gap: 10px; color: var(--ink);
+  }
+  #ctxMenu .cm-item:hover { background: var(--accent-soft); color: var(--accent); }
+  #ctxMenu .cm-item.danger:hover { background: #fdecec; color: var(--danger); }
+  #ctxMenu .cm-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 8px 6px; }
+  #ctxMenu .cm-chip {
+    border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px;
+    cursor: pointer; font-size: 11px; color: var(--ink);
+  }
+  #ctxMenu .cm-chip:hover { border-color: var(--accent); color: var(--accent); }
+  #ctxMenu .cm-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  #ctxMenu .cm-sep { height: 1px; background: var(--line); margin: 4px 0; }
+  .btn {
+    width: 100%; padding: 7px; border-radius: 8px; border: 1px solid var(--line);
+    background: #fff; color: var(--ink); cursor: pointer; font: 500 12.5px inherit;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* Framing tab: lumber takeoff — docked in the right panel */
+  #matList { display: none; }
+  #matList.show { display: block; }
+  #matList h3 { margin: 0 0 8px; font-size: 12.5px; }
+  #matList table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  #matList th, #matList td { text-align: left; padding: 4px 4px; border-bottom: 1px solid var(--line); }
+  #matList th { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .5px; }
+  #matList td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #matList .note { color: var(--muted); font-size: 10.5px; margin-top: 8px; line-height: 1.5; }
+
+  /* 2D plan summary card */
+  #planInfo {
+    position: absolute; left: 12px; top: 66px; z-index: 5;
+    background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 12px; box-shadow: var(--shadow); font-size: 11.5px; color: var(--muted);
+    display: none; min-width: 168px;
+  }
+  #planInfo .pi-line { display: flex; justify-content: space-between; gap: 14px; padding: 1px 0; }
+  #planInfo b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  kbd {
+    background: #f2f4f8; border: 1px solid var(--line); border-bottom-width: 2px;
+    border-radius: 4px; padding: 0 4px; font-size: 10.5px; font-family: inherit;
+  }
+  .hint { color: var(--muted); font-size: 11px; line-height: 1.6; margin: 4px 0 0; }
+</style>
+</head>
+<body>
+  <!-- ============ Top bar ============ -->
+  <header id="topbar">
+    <div class="logo"><span class="mark">B</span> BluPrint</div>
+    <input id="projName" placeholder="Untitled project">
+    <div class="tb-sep"></div>
+    <div class="tb-group">
+      <button class="icon-btn" id="btnUndo" title="Undo (Ctrl+Z)">↶</button>
+      <button class="icon-btn" id="btnRedo" title="Redo (Ctrl+Y)">↷</button>
+    </div>
+    <div class="tb-sep"></div>
+    <div id="viewToggle">
+      <button id="v2d" class="active">2D Plan</button>
+      <button id="vfr">Framing</button>
+      <button id="vel">Elevations</button>
+      <button id="v3d">3D View</button>
+    </div>
+    <div class="spacer"></div>
+    <span id="totArea"></span>
+    <div class="tb-sep"></div>
+    <div class="tb-group">
+      <button class="icon-btn" id="btnImport">Import</button>
+      <button class="icon-btn" id="btnExport">Export</button>
+      <button class="icon-btn" id="btnPng">PNG</button>
+      <button class="icon-btn" id="btnPrint">Print</button>
+      <button class="icon-btn primary" id="btnSave">Save</button>
+    </div>
+    <input type="file" id="fileImport" accept=".json" style="display:none">
+  </header>
+
+  <!-- ============ Sidebar ============ -->
+  <aside id="side">
+    <div class="sec">
+      <h2>Build</h2>
+      <div class="cards" id="buildTools">
+        <div class="card" data-tool="select" title="Select (V)">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3 L19 12 L12 13 L15 20 L12 21 L9 14 L5 17 Z"/></svg>
+          <span>Select</span>
+        </div>
+        <div class="card active" data-tool="room" title="Draw room (R)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 12 h16 M12 12 v7" stroke-width="1.3"/></svg>
+          <span>Room</span>
+        </div>
+        <div class="card" data-tool="wall" title="Wall (W)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18 L20 6"/><circle cx="4" cy="18" r="2" fill="currentColor" stroke="none"/><circle cx="20" cy="6" r="2" fill="currentColor" stroke="none"/></svg>
+          <span>Wall</span>
+        </div>
+        <div class="card" data-tool="door" title="Door (D)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 H20 M6 20 V6 M6 6 A14 14 0 0 1 20 20"/></svg>
+          <span>Door</span>
+        </div>
+        <div class="card" data-tool="window" title="Window (N)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="9" width="16" height="6"/><path d="M4 12 H20"/></svg>
+          <span>Window</span>
+        </div>
+        <div class="card" data-tool="stairs" title="Stairs (S)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20 H8 V16 H12 V12 H16 V8 H20 V4"/></svg>
+          <span>Stairs</span>
+        </div>
+        <div class="card" data-tool="eraser" title="Eraser (E)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 20 H18 M4 15 L13 4 L20 10 L12 20 H8 Z"/></svg>
+          <span>Erase</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Annotate</h2>
+      <div class="cards">
+        <div class="card" data-tool="dim" title="Dimension (M)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 16 H20 M4 12 V20 M20 12 V20 M7 13 l-3 3 3 3 M17 13 l3 3 -3 3"/></svg>
+          <span>Dimension</span>
+        </div>
+        <div class="card" data-tool="text" title="Text (T)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 6 H19 M12 6 V19"/></svg>
+          <span>Text</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Levels</h2>
+      <div id="levelList"></div>
+      <div class="row" style="margin-top:7px">
+        <button class="btn sm" id="addStory">+ Story</button>
+        <button class="btn sm" id="addRoof">+ Roof</button>
+      </div>
+      <div class="row" style="margin-top:5px">
+        <button class="btn sm" id="addBasement">+ Basement</button>
+        <button class="btn sm" id="addFoundation">+ Foundation</button>
+      </div>
+      <div>
+        <label class="check"><input type="checkbox" id="showUnder" checked> Show level below</label>
+        <label class="check"><input type="checkbox" id="xray"> X-ray ground (3D)</label>
+      </div>
+      <div id="roofProps"></div>
+    </div>
+
+    <div class="sec">
+      <h2>Defaults</h2>
+      <div class="row">
+        <div><label class="field">Wall stud</label><select id="studSize"></select></div>
+        <div><label class="field">Height</label><select id="wallHeight"></select></div>
+      </div>
+      <div class="row">
+        <div><label class="field">Door</label><select id="doorWidth"></select></div>
+        <div><label class="field">Window</label><select id="winWidth"></select></div>
+      </div>
+      <div class="row">
+        <div><label class="field">Scale</label><select id="scale"></select></div>
+        <div><label class="field">Grid</label><select id="gridSize"></select></div>
+      </div>
+      <div class="row">
+        <div><label class="field">Joist</label><select id="joistSize"></select></div>
+        <div><label class="field">Joist spacing</label><select id="joistOC"></select></div>
+      </div>
+      <div>
+        <label class="check"><input type="checkbox" id="snapGrid" checked> Snap grid</label>
+        <label class="check"><input type="checkbox" id="snapEnds" checked> Snap ends</label>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Tips</h2>
+      <p class="hint">
+        Drag a <b>Room</b> to start — walls come free.<br>
+        <b>Double-click any measurement</b> to type an exact size<br>
+        Select: drag a box (or Shift-click) for multi-select<br>
+        <kbd>V</kbd> <kbd>R</kbd> <kbd>W</kbd> <kbd>D</kbd> <kbd>N</kbd> <kbd>S</kbd> <kbd>M</kbd> <kbd>T</kbd> <kbd>E</kbd> switch tools<br>
+        <kbd>R</kbd> rotates a staircase while placing/selected<br>
+        <kbd>Shift</kbd> = straight lines · <kbd>Del</kbd> = delete<br>
+        Middle-drag / <kbd>Space</kbd>+drag = pan · scroll = zoom<br>
+        <b>Levels:</b> <kbd>[</kbd> <kbd>]</kbd> step down/up · <b>⧉</b> copies a story<br>
+        <b>Elevations:</b> double-click a pane to enlarge it<br>
+        <b>3D:</b> drag = orbit · scroll = zoom · right-drag = pan
+      </p>
+    </div>
+  </aside>
+
+  <!-- ============ Stage ============ -->
+  <main id="stage">
+    <canvas id="c"></canvas>
+    <div id="scalebar"><div class="bar" id="sbBar" style="width:96px"></div><div class="lbl" id="sbLbl">10 ft</div></div>
+    <div id="toolHint"><b id="ttName">Room</b> — <span id="ttHint">drag a rectangle to create a room</span></div>
+    <div id="hud">
+      <span>Cursor: <b id="hCur">—</b></span>
+      <span>Size: <b id="hLen">—</b></span>
+    </div>
+    <div id="zoomctl">
+      <button id="zOut">−</button>
+      <button id="zFit" title="Fit to plan" style="font-size:13px">⤢</button>
+      <button id="zIn">+</button>
+    </div>
+    <div id="planInfo"></div>
+    <div id="elevBar"></div>
+  </main>
+
+  <!-- ============ Right panel: layers / selection / takeoff ============ -->
+  <aside id="right">
+    <div class="sec" id="layersSec">
+      <h2>Layers</h2>
+      <div id="layersBody"></div>
+    </div>
+    <div class="sec" id="props">
+      <h2 id="propsTitle"></h2>
+      <div id="propsBody"></div>
+    </div>
+    <div class="sec" id="matList"></div>
+  </aside>
+
+  <div id="ctxMenu"></div>
+
+<script>
+"use strict";
+/* ==================================================================
+   BluPrint v3 — Cedreo-style home designer
+   2D plan editor + software-rendered 3D view. World units = inches.
+   ================================================================== */
+
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+const ctx = canvas.getContext('2d');
+const stage = $('stage');
+
+/* ---------------- Catalogs ---------------- */
+const STUDS = [
+  { id: '2x4',  label: '2×4 — 3½"',  thickness: 4.5 },
+  { id: '2x6',  label: '2×6 — 5½"',  thickness: 6.5 },
+  { id: '2x8',  label: '2×8 — 7¼"',  thickness: 8.25 },
+];
+const HEIGHTS = [
+  { id: '4',  label: "4 ft",  inches: 48 },
+  { id: '7',  label: "7 ft",  inches: 84 },
+  { id: '8',  label: "8 ft",  inches: 96 },
+  { id: '9',  label: "9 ft",  inches: 108 },
+  { id: '10', label: "10 ft", inches: 120 },
+  { id: '12', label: "12 ft", inches: 144 },
+];
+const SCALES = [
+  { id: '3/16', label: '3/16″=1′', paperPerFoot: 3/16 },
+  { id: '1/4',  label: '1/4″=1′',  paperPerFoot: 1/4  },
+  { id: '3/8',  label: '3/8″=1′',  paperPerFoot: 3/8  },
+  { id: '1/2',  label: '1/2″=1′',  paperPerFoot: 1/2  },
+];
+const GRIDS = [
+  { id: '3',  label: '3 in', inches: 3 },
+  { id: '6',  label: '6 in', inches: 6 },
+  { id: '12', label: '1 ft', inches: 12 },
+  { id: '24', label: '2 ft', inches: 24 },
+];
+const DOOR_WIDTHS = [24, 28, 30, 32, 36, 48, 60, 72].map(w => ({ id: String(w), label: (w/12).toFixed(w%12?1:0) + ' ft', inches: w }));
+const WIN_WIDTHS  = [24, 36, 48, 60, 72, 96].map(w => ({ id: String(w), label: (w/12).toFixed(w%12?1:0) + ' ft', inches: w }));
+const WIN_HEIGHTS = [24, 36, 48, 60].map(h => ({ id: String(h), label: h + '"', inches: h }));
+const FLOORS = [
+  { id: 'wood',     label: 'Wood',     c2d: '#e8d3ae', c3d: '#d9b98c' },
+  { id: 'tile',     label: 'Tile',     c2d: '#e9edf1', c3d: '#dde2e8' },
+  { id: 'carpet',   label: 'Carpet',   c2d: '#dfe7dc', c3d: '#c9d6c4' },
+  { id: 'concrete', label: 'Concrete', c2d: '#e2e2e2', c3d: '#c9c9c9' },
+];
+const DOOR_HEAD = 80; // top of doors & windows (inches)
+
+/* -------- Levels -------- */
+const FLOOR_SYS = 12;   // floor structure (joists + subfloor) below each finished floor
+const ROOF_THICK = 8;   // flat-roof slab thickness
+// defH = default wall height; a foundation carries no floor system above it
+const LEVEL_KINDS = {
+  foundation: { label: 'Foundation', defH: '4' },
+  basement:   { label: 'Basement',   defH: '8' },
+  floor:      { label: 'Story',      defH: '8' },
+  roof:       { label: 'Roof',       defH: '8' },
+};
+const ROOF_TYPES = [
+  { id: 'gable', label: 'Gable' },
+  { id: 'hip',   label: 'Hip' },
+  { id: 'shed',  label: 'Shed' },
+  { id: 'flat',  label: 'Flat' },
+];
+const ROOF_RIDGE = [
+  { id: 'auto', label: 'Auto — long axis' },
+  { id: 'x',    label: 'Ridge along X' },
+  { id: 'y',    label: 'Ridge along Y' },
+];
+const PITCHES = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(p => ({ id: String(p), label: p + ':12' }));
+const OVERHANGS = [0, 6, 12, 18, 24].map(o => ({ id: String(o), label: o + '"' }));
+// tools that need drawable floor geometry — meaningless on a roof level
+const ROOF_BLOCKED = ['room', 'wall', 'door', 'window', 'stairs'];
+
+const JOIST_SIZES = [
+  { id: '2x6',  label: '2×6'  },
+  { id: '2x8',  label: '2×8'  },
+  { id: '2x10', label: '2×10' },
+  { id: '2x12', label: '2×12' },
+];
+const JOIST_OCS = [
+  { id: '12', label: '12" OC', inches: 12 },
+  { id: '16', label: '16" OC', inches: 16 },
+  { id: '24', label: '24" OC', inches: 24 },
+];
+// Max clear spans in inches — floor joists, SPF #2, 40 psf live / 10 psf dead, L/360
+// (typical IRC residential sleeping+living values; verify against local code).
+const JOIST_SPANS = {
+  '2x6':  { 12: 123, 16: 112, 24: 97  },
+  '2x8':  { 12: 162, 16: 147, 24: 123 },
+  '2x10': { 12: 195, 16: 179, 24: 151 },
+  '2x12': { 12: 226, 16: 203, 24: 169 },
+};
+// smallest size the chart allows for this span, or null when it's beyond 2×12
+function requiredJoist(spanIn, oc){
+  for (const j of JOIST_SIZES) if ((JOIST_SPANS[j.id][oc] || 0) >= spanIn) return j.id;
+  return null;
+}
+const joistSizeLabel = id => (JOIST_SIZES.find(j => j.id === id) || {}).label || id;
+
+const STAIR_KINDS = [
+  { id: 'straight', label: 'Straight' },
+  { id: 'l',        label: 'L — with landing' },
+  { id: 'u',        label: 'U — switchback' },
+];
+// Compute a staircase's geometry in local (unrotated) coords, centered on its
+// bounding box. Returns step/landing rects, a walk-line path, and metrics.
+function stairLayout(st){
+  const w = st.width, t = st.tread, rise = st.rise;
+  const n = Math.max(3, Math.round(rise / 7.5)); // target ~7.5" risers
+  const riser = rise / n;
+  const rects = [], path = [];
+  const step = (x0, y0, x1, y1, z) => rects.push({ x0, y0, x1, y1, z });
+  if (st.kind === 'straight'){
+    const run = n * t;
+    for (let i = 0; i < n; i++)
+      step(-w / 2, run / 2 - (i + 1) * t, w / 2, run / 2 - i * t, riser * (i + 1));
+    path.push({ x: 0, y: run / 2 }, { x: 0, y: -run / 2 });
+  } else if (st.kind === 'l'){
+    const n1 = Math.max(1, Math.min(st.split || Math.floor(n / 2), n - 2));
+    const n2 = n - n1 - 1; // landing counts as one riser
+    const run1 = n1 * t, run2 = n2 * t;
+    const sgn = st.turn === 'left' ? -1 : 1;
+    for (let i = 0; i < n1; i++)
+      step(-w / 2, w / 2 + run1 - (i + 1) * t, w / 2, w / 2 + run1 - i * t, riser * (i + 1));
+    rects.push({ x0: -w / 2, y0: -w / 2, x1: w / 2, y1: w / 2, z: riser * (n1 + 1), landing: true });
+    for (let j = 0; j < n2; j++){
+      const xa = w / 2 + j * t, xb = w / 2 + (j + 1) * t;
+      step(sgn === 1 ? xa : -xb, -w / 2, sgn === 1 ? xb : -xa, w / 2, riser * (n1 + 1 + j + 1));
+    }
+    path.push({ x: 0, y: w / 2 + run1 }, { x: 0, y: 0 }, { x: sgn * (w / 2 + run2), y: 0 });
+  } else { // 'u' switchback
+    const n1 = Math.max(1, Math.min(st.split || Math.floor(n / 2), n - 2));
+    const n2 = n - n1 - 1;
+    const run1 = n1 * t, run2 = n2 * t;
+    const sgn = st.turn === 'left' ? -1 : 1;
+    const xl0 = sgn === 1 ? -w : 0, xl1 = sgn === 1 ? 0 : w; // lower flight lane
+    const xu0 = sgn === 1 ? 0 : -w, xu1 = sgn === 1 ? w : 0; // upper flight lane
+    for (let i = 0; i < n1; i++)
+      step(xl0, run1 - (i + 1) * t, xl1, run1 - i * t, riser * (i + 1));
+    rects.push({ x0: -w, y0: -w, x1: w, y1: 0, z: riser * (n1 + 1), landing: true });
+    for (let j = 0; j < n2; j++)
+      step(xu0, j * t, xu1, (j + 1) * t, riser * (n1 + 1 + j + 1));
+    const xlm = (xl0 + xl1) / 2, xum = (xu0 + xu1) / 2;
+    path.push({ x: xlm, y: run1 }, { x: xlm, y: -w / 2 }, { x: xum, y: -w / 2 }, { x: xum, y: run2 });
+  }
+  // center everything on the bounding box
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const r of rects){
+    x0 = Math.min(x0, r.x0); y0 = Math.min(y0, r.y0);
+    x1 = Math.max(x1, r.x1); y1 = Math.max(y1, r.y1);
+  }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  for (const r of rects){ r.x0 -= cx; r.x1 -= cx; r.y0 -= cy; r.y1 -= cy; }
+  for (const p of path){ p.x -= cx; p.y -= cy; }
+  return { rects, path, w: x1 - x0, d: y1 - y0, riser, n };
+}
+function newStair(kind){
+  const rise = levelThickness(activeLevel()) || 108; // floor-to-floor of the level it sits on
+  const n = Math.max(3, Math.round(rise / 7.5));
+  return { kind: kind || 'straight', width: 42, tread: 10.5, rise,
+           split: Math.floor(n / 2), turn: 'right', rot: 0 };
+}
+
+/* ---------------- State ---------------- */
+let _uid = 1;
+const uid = () => 'id' + (_uid++);
+const studOf = id => STUDS.find(s => s.id === id) || STUDS[0];
+const heightOf = id => HEIGHTS.find(h => h.id === id) || HEIGHTS[2];
+const scaleOf = id => SCALES.find(s => s.id === id) || SCALES[1];
+const floorOf = id => FLOORS.find(f => f.id === id) || FLOORS[0];
+const roofTypeOf = id => ROOF_TYPES.find(t => t.id === id) || ROOF_TYPES[0];
+
+/* Every level owns its own geometry. `doc.walls` / `.rooms` / … are
+   non-enumerable accessors onto the *active* level, so the rest of the editor
+   (and JSON.stringify, which skips them) needs no changes. */
+const LEVEL_ARRAYS = ['walls', 'openings', 'rooms', 'stairs', 'dims', 'texts'];
+
+function newLevel(kind, name){
+  const l = { id: uid(), kind, name, height: LEVEL_KINDS[kind].defH, visible: true,
+              walls: [], openings: [], rooms: [], stairs: [], dims: [], texts: [] };
+  if (kind === 'roof') l.roof = { type: 'gable', pitch: 6, overhang: 12, ridge: 'auto' };
+  return l;
+}
+function wrapDoc(d){
+  d.levels = Array.isArray(d.levels) && d.levels.length ? d.levels : [newLevel('floor', 'Level 1')];
+  for (const l of d.levels){
+    if (!l.id) l.id = uid();
+    if (!LEVEL_KINDS[l.kind]) l.kind = 'floor';
+    if (l.visible === undefined) l.visible = true;
+    for (const k of LEVEL_ARRAYS) if (!Array.isArray(l[k])) l[k] = [];
+    if (l.kind === 'roof' && !l.roof) l.roof = { type: 'gable', pitch: 6, overhang: 12, ridge: 'auto' };
+  }
+  d.active = Math.max(0, Math.min(d.active | 0, d.levels.length - 1));
+  for (const key of LEVEL_ARRAYS){
+    Object.defineProperty(d, key, {
+      configurable: true, enumerable: false,
+      get(){ return d.levels[d.active][key]; },
+      set(v){ d.levels[d.active][key] = v; },
+    });
+  }
+  return d;
+}
+let doc = wrapDoc({ name: '', levels: [], active: 0 });
+const activeLevel = () => doc.levels[doc.active];
+
+/* Vertical stack. A level's base Z is its *finished floor*; the floor system
+   occupies [base - FLOOR_SYS, base]. A foundation carries no floor above it. */
+const levelWallH = l => heightOf(l.height).inches;
+function levelThickness(l){
+  if (l.kind === 'roof') return 0;
+  return levelWallH(l) + (l.kind === 'foundation' ? 0 : FLOOR_SYS);
+}
+function levelBases(){
+  const out = [];
+  let z = 0;
+  for (const l of doc.levels){ out.push(z); z += levelThickness(l); }
+  return out;
+}
+// grade sits at the finished floor of the lowest above-ground story
+function gradeZ(){
+  const i = doc.levels.findIndex(l => l.kind === 'floor');
+  const bases = levelBases();
+  return i >= 0 ? bases[i] : 0;
+}
+
+const state = {
+  view: '2d',
+  tool: 'room',
+  stud: '2x4', height: '8', doorW: 36, winW: 48,
+  joist: 'auto', joistOC: 16,   // 'auto' = size each room's joists from the span chart
+  scale: '1/4', grid: 12, snapGrid: true, snapEnds: true,
+  layers: { rooms: true, walls: true, openings: true, stairs: true, dims: true, texts: true, grid: true },
+  zoom: 1, origin: { x: 80, y: 80 },
+  selected: null,
+  marquee: null,              // rubber-band select rect {x1,y1,x2,y2}
+  drawing: null,              // wall drag {x1,y1,x2,y2}
+  roomDrag: null,             // room rect drag {x1,y1,x2,y2}
+  dimStart: null,
+  hoverOpening: null,
+  stairGhost: null,           // staircase preview while placing
+  drag: null, panning: null, spaceDown: false, shiftDown: false,
+  cursor: { x: 0, y: 0 },
+  cam: { yaw: -0.7, pitch: 0.9, dist: 700, tx: 0, ty: 0, tz: 40 },
+  camDrag: null,
+  showUnder: true,            // ghost the level below on the 2D plan
+  xray: false,                // 3D: skip the ground plane so basements show
+  elev: { dir: 'all', zoom: 1, ox: 0, oy: 0 },
+};
+
+function basePxPerInch(){ return (scaleOf(state.scale).paperPerFoot / 12) * 96; }
+function pxPerInch(){ return basePxPerInch() * state.zoom; }
+
+/* ---------------- History ---------------- */
+const hist = [], redoStack = [];
+const HIST_KEY = 'bluprint.v3.hist';
+const snapshot = () => JSON.stringify(doc);
+// keep undo history across page reloads so nothing becomes "stuck"
+function persistHist(){
+  try {
+    localStorage.setItem(HIST_KEY, JSON.stringify({ h: hist.slice(-30), r: redoStack.slice(-30) }));
+  } catch (_){}
+}
+function restoreHist(){
+  try {
+    const d = JSON.parse(localStorage.getItem(HIST_KEY) || 'null');
+    if (d){ hist.push(...(d.h || [])); redoStack.push(...(d.r || [])); }
+  } catch (_){}
+}
+function pushHistory(snap){
+  hist.push(snap !== undefined ? snap : snapshot());
+  if (hist.length > 100) hist.shift();
+  redoStack.length = 0;
+  persistHist();
+  updateUndoButtons();
+}
+function undo(){
+  if (!hist.length) return;
+  redoStack.push(snapshot());
+  doc = wrapDoc(JSON.parse(hist.pop()));
+  persistHist();
+  select(null); autosave(); renderLevels(); draw(); updateUndoButtons();
+  if (state.view === 'framing') renderMatList();
+}
+function redo(){
+  if (!redoStack.length) return;
+  hist.push(snapshot());
+  doc = wrapDoc(JSON.parse(redoStack.pop()));
+  persistHist();
+  select(null); autosave(); renderLevels(); draw(); updateUndoButtons();
+  if (state.view === 'framing') renderMatList();
+}
+function updateUndoButtons(){
+  $('btnUndo').disabled = !hist.length;
+  $('btnRedo').disabled = !redoStack.length;
+}
+function mutate(fn){
+  pushHistory(); fn(); autosave(); draw();
+  if (state.view === 'framing') renderMatList();
+}
+// structural edits (levels added/removed/reordered) also refresh the level list
+function mutateLevels(fn){
+  mutate(fn);
+  renderLevels(); syncSettingsUi();
+}
+
+/* ---------------- Transforms & math ---------------- */
+function w2s(x, y){ const s = pxPerInch(); return { x: x * s + state.origin.x, y: y * s + state.origin.y }; }
+function s2w(sx, sy){ const s = pxPerInch(); return { x: (sx - state.origin.x) / s, y: (sy - state.origin.y) / s }; }
+
+function gcd(a, b){ while (b){ [a, b] = [b, a % b]; } return a || 1; }
+function fmtFI(inches){
+  const neg = inches < 0; inches = Math.abs(inches);
+  let ft = Math.floor(inches / 12);
+  let sixteenths = Math.round((inches - ft * 12) * 16);
+  let whole = Math.floor(sixteenths / 16), frac = sixteenths - whole * 16;
+  if (whole === 12){ ft += 1; whole = 0; }
+  let s = ft + "'" + ' ' + whole;
+  if (frac){ const g = gcd(frac, 16); s += ' ' + (frac / g) + '/' + (16 / g); }
+  return (neg ? '-' : '') + s + '"';
+}
+function parseLen(str){
+  if (!str) return null;
+  str = str.trim().replace(/”|″/g, '"').replace(/’|′/g, "'");
+  let inches = 0, found = false;
+  const ftM = str.match(/(-?\d+(?:\.\d+)?)\s*(?:'|ft)/i);
+  if (ftM){ inches += parseFloat(ftM[1]) * 12; found = true; }
+  const inM = str.match(/(\d+(?:\.\d+)?(?:\s+\d+\/\d+)?|\d+\/\d+)\s*(?:"|in)/i);
+  if (inM){
+    let v = 0;
+    for (const part of inM[1].trim().split(/\s+/)){
+      if (part.includes('/')){ const [n, d] = part.split('/'); v += (+n) / (+d); }
+      else v += parseFloat(part);
+    }
+    inches += v; found = true;
+  }
+  if (!found){ const n = parseFloat(str); if (isNaN(n)) return null; inches = n * 12; }
+  return inches;
+}
+
+function lengthOf(w){ return Math.hypot(w.x2 - w.x1, w.y2 - w.y1); }
+function wallVec(w){
+  const dx = w.x2 - w.x1, dy = w.y2 - w.y1;
+  const len = Math.hypot(dx, dy) || 1;
+  return { len, ux: dx / len, uy: dy / len, nx: -dy / len, ny: dx / len };
+}
+function distToSeg(px, py, x1, y1, x2, y2){
+  const dx = x2 - x1, dy = y2 - y1;
+  const len2 = dx * dx + dy * dy || 1;
+  let t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+function projectT(w, p){ const v = wallVec(w); return (p.x - w.x1) * v.ux + (p.y - w.y1) * v.uy; }
+function pointAtT(w, t){ const v = wallVec(w); return { x: w.x1 + v.ux * t, y: w.y1 + v.uy * t }; }
+function polyArea(pts){
+  let a = 0;
+  for (let i = 0; i < pts.length; i++){
+    const p = pts[i], q = pts[(i + 1) % pts.length];
+    a += p.x * q.y - q.x * p.y;
+  }
+  return Math.abs(a / 2);
+}
+function polyCentroid(pts){
+  let cx = 0, cy = 0;
+  for (const p of pts){ cx += p.x; cy += p.y; }
+  return { x: cx / pts.length, y: cy / pts.length };
+}
+function pointInPoly(p, pts){
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++){
+    const a = pts[i], b = pts[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+/* ---------------- Snapping ---------------- */
+function snapPoint(wx, wy){
+  if (state.snapEnds){
+    const thresh = 10 / pxPerInch();
+    let best = null, bestD = thresh;
+    for (const w of doc.walls){
+      for (const p of [[w.x1, w.y1], [w.x2, w.y2]]){
+        const d = Math.hypot(p[0] - wx, p[1] - wy);
+        if (d < bestD){ bestD = d; best = p; }
+      }
+    }
+    if (best) return { x: best[0], y: best[1] };
+  }
+  if (state.snapGrid){
+    const g = state.grid;
+    return { x: Math.round(wx / g) * g, y: Math.round(wy / g) * g };
+  }
+  return { x: wx, y: wy };
+}
+function applyOrtho(x1, y1, x2, y2){
+  const dx = x2 - x1, dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.001) return { x: x2, y: y2 };
+  const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+  return { x: x1 + Math.cos(a) * len, y: y1 + Math.sin(a) * len };
+}
+
+/* ---------------- Hit testing ---------------- */
+function wallAt(wx, wy){
+  if (!state.layers.walls) return null;
+  let best = null, bestD = Infinity;
+  for (let i = doc.walls.length - 1; i >= 0; i--){
+    const w = doc.walls[i];
+    // tolerance never drops below ~9 screen px so thin walls stay clickable zoomed out
+    const tol = studOf(w.stud).thickness / 2 + 9 / pxPerInch();
+    const d = distToSeg(wx, wy, w.x1, w.y1, w.x2, w.y2);
+    if (d < tol && d < bestD){ bestD = d; best = w; }
+  }
+  return best;
+}
+function openingAt(wx, wy){
+  if (!state.layers.openings) return null;
+  const w = wallAt(wx, wy);
+  if (!w) return null;
+  const t = projectT(w, { x: wx, y: wy });
+  for (const o of doc.openings)
+    if (o.wallId === w.id && Math.abs(t - o.pos) <= o.width / 2 + 2) return o;
+  return null;
+}
+function stairAt(wx, wy){
+  if (!state.layers.stairs) return null;
+  for (let i = doc.stairs.length - 1; i >= 0; i--){
+    const st = doc.stairs[i];
+    const L = stairLayout(st);
+    const a = -st.rot * Math.PI / 180;
+    const dx = wx - st.x, dy = wy - st.y;
+    const lx = dx * Math.cos(a) - dy * Math.sin(a);
+    const ly = dx * Math.sin(a) + dy * Math.cos(a);
+    if (Math.abs(lx) <= L.w / 2 + 1 && Math.abs(ly) <= L.d / 2 + 1) return st;
+  }
+  return null;
+}
+function textAt(wx, wy){
+  if (!state.layers.texts) return null;
+  for (let i = doc.texts.length - 1; i >= 0; i--){
+    const t = doc.texts[i];
+    const halfW = Math.max(t.text.length * t.size * 0.32, 6);
+    if (Math.abs(wx - t.x) < halfW && Math.abs(wy - t.y) < t.size) return t;
+  }
+  return null;
+}
+function dimAt(wx, wy){
+  if (!state.layers.dims) return null;
+  for (let i = doc.dims.length - 1; i >= 0; i--){
+    const d = doc.dims[i], g = dimLineGeom(d);
+    if (distToSeg(wx, wy, g.a.x, g.a.y, g.b.x, g.b.y) < 6 / pxPerInch()) return d;
+  }
+  return null;
+}
+function roomAt(wx, wy){
+  if (!state.layers.rooms) return null;
+  for (let i = doc.rooms.length - 1; i >= 0; i--)
+    if (pointInPoly({ x: wx, y: wy }, doc.rooms[i].pts)) return doc.rooms[i];
+  return null;
+}
+function pickAt(wx, wy){
+  const o = openingAt(wx, wy);if (o) return { type: 'opening', obj: o };
+  const t = textAt(wx, wy);   if (t) return { type: 'text', obj: t };
+  const d = dimAt(wx, wy);    if (d) return { type: 'dim', obj: d };
+  const s = stairAt(wx, wy);  if (s) return { type: 'stair', obj: s };
+  const w = wallAt(wx, wy);   if (w) return { type: 'wall', obj: w };
+  const r = roomAt(wx, wy);   if (r) return { type: 'room', obj: r };
+  return null;
+}
+function endpointAt(sx, sy){
+  if (!state.selected || state.selected.type !== 'wall') return null;
+  const w = state.selected.obj;
+  for (const end of [1, 2]){
+    const p = w2s(w['x' + end], w['y' + end]);
+    if (Math.hypot(sx - p.x, sy - p.y) < 9) return { wall: w, end };
+  }
+  return null;
+}
+
+/* ==================================================================
+   ROOF GEOMETRY & BUILDING BOUNDS
+   ================================================================== */
+function boundsOfWalls(walls){
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const w of walls){
+    const h = studOf(w.stud).thickness / 2;
+    minX = Math.min(minX, w.x1 - h, w.x2 - h); maxX = Math.max(maxX, w.x1 + h, w.x2 + h);
+    minY = Math.min(minY, w.y1 - h, w.y2 - h); maxY = Math.max(maxY, w.y1 + h, w.y2 + h);
+  }
+  return minX === Infinity ? null : { minX, minY, maxX, maxY };
+}
+// index of the nearest non-roof level below `idx` that has walls to roof over
+function levelBelowIdx(idx){
+  for (let i = idx - 1; i >= 0; i--)
+    if (doc.levels[i].kind !== 'roof' && doc.levels[i].walls.length) return i;
+  return -1;
+}
+/* Roof footprint + ridge height, derived from the walls of the level below.
+   `ridgeX` = the ridge runs along the X axis (slopes face ±Y). */
+function roofGeom(idx){
+  const l = doc.levels[idx];
+  if (!l || l.kind !== 'roof') return null;
+  const bi = levelBelowIdx(idx);
+  if (bi < 0) return null;
+  const below = doc.levels[bi];
+  const fb = boundsOfWalls(below.walls);
+  if (!fb) return null;
+  const R = l.roof;
+  const o = Math.max(0, R.overhang);
+  const x0 = fb.minX - o, x1 = fb.maxX + o, y0 = fb.minY - o, y1 = fb.maxY + o;
+  const sx = x1 - x0, sy = y1 - y0;
+  const ridgeX = R.ridge === 'auto' ? sx >= sy : R.ridge === 'x';
+  const z = levelBases()[bi] + levelWallH(below);
+  if (R.type === 'flat') return { x0, x1, y0, y1, z, h: ROOF_THICK, ridgeX, type: 'flat', pitch: 0 };
+  const pitch = Math.max(0.5, R.pitch) / 12;
+  const span = ridgeX ? sy : sx;                       // full span across the slopes
+  const h = pitch * (R.type === 'shed' ? span : span / 2);
+  return { x0, x1, y0, y1, z, h, ridgeX, type: R.type, pitch, span, run: ridgeX ? sx : sy };
+}
+
+// bbox of every visible level, roof overhang included — used to frame 3D & elevations
+function allBounds(){
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const grow = (x, y) => {
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  };
+  doc.levels.forEach((l, i) => {
+    if (l.kind === 'roof'){
+      const g = roofGeom(i);
+      if (g){ grow(g.x0, g.y0); grow(g.x1, g.y1); }
+      return;
+    }
+    for (const w of l.walls){ grow(w.x1, w.y1); grow(w.x2, w.y2); }
+    for (const r of l.rooms) for (const p of r.pts) grow(p.x, p.y);
+    for (const st of l.stairs){
+      const L = stairLayout(st);
+      const rr = Math.hypot(L.w, L.d) / 2;
+      grow(st.x - rr, st.y - rr); grow(st.x + rr, st.y + rr);
+    }
+  });
+  return minX === Infinity ? null : { minX, minY, maxX, maxY };
+}
+// peak of the whole building (ridge, or top plate when there's no roof level)
+function buildingTopZ(){
+  const bases = levelBases();
+  let top = 0;
+  doc.levels.forEach((l, i) => {
+    if (l.kind === 'roof'){
+      const g = roofGeom(i);
+      if (g) top = Math.max(top, g.z + g.h);
+    } else top = Math.max(top, bases[i] + levelWallH(l));
+  });
+  return top;
+}
+
+/* ==================================================================
+   2D RENDERING
+   ================================================================== */
+const TH = {
+  screen: {
+    bg: '#fafbfd', gridMinor: '#eff3f8', gridFoot: '#e4eaf2', gridTen: '#d5deea',
+    wall: '#3f4756', wallSel: '#2f6fed',
+    open: '#5b6472', openSel: '#2f6fed',
+    dim: '#2f6fed', text: '#1f2937', labelBg: 'rgba(255,255,255,.88)',
+    roomName: '#374151', roomArea: '#8a93a3',
+    furnFill: '#ffffff', furnLine: '#7c8698', furnSel: '#2f6fed',
+    preview: '#2f6fed',
+  },
+  print: {
+    bg: '#ffffff', gridMinor: null, gridFoot: null, gridTen: null,
+    wall: '#111111', wallSel: '#111111',
+    open: '#111111', openSel: '#111111',
+    dim: '#333333', text: '#111111', labelBg: 'rgba(255,255,255,.9)',
+    roomName: '#111111', roomArea: '#555555',
+    furnFill: '#ffffff', furnLine: '#444444', furnSel: '#444444',
+    preview: '#666666',
+  },
+};
+
+function resize(){
+  const r = stage.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = r.width * dpr;
+  canvas.height = r.height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+window.addEventListener('resize', resize);
+
+// clickable measurement labels, rebuilt every frame: {cx,cy,ang,w,h,meta}
+let labelHits = [];
+function labelAt(sx, sy){
+  for (let i = labelHits.length - 1; i >= 0; i--){
+    const L = labelHits[i];
+    const dx = sx - L.cx, dy = sy - L.cy;
+    const cos = Math.cos(-L.ang), sin = Math.sin(-L.ang);
+    const lx = dx * cos - dy * sin, ly = dx * sin + dy * cos;
+    if (Math.abs(lx) <= L.w / 2 + 4 && Math.abs(ly) <= L.h / 2 + 4) return L;
+  }
+  return null;
+}
+
+function draw(){
+  if (state.view === '3d'){ $('planInfo').style.display = 'none'; render3d(); return; }
+  if (state.view === 'elev'){ $('planInfo').style.display = 'none'; drawElevations(); return; }
+  if (state.view === 'framing'){
+    $('planInfo').style.display = 'none';
+    drawFramingView();
+    updateHud();
+    updateScaleBar();
+    return;
+  }
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const T = { s: pxPerInch(), ox: state.origin.x, oy: state.origin.y, k: 1, th: TH.screen };
+  labelHits = [];
+  ctx.fillStyle = T.th.bg;
+  ctx.fillRect(0, 0, W, H);
+  drawGrid(ctx, T, W, H);
+  drawUnderlay(ctx, T);
+  renderScene(ctx, T, true);
+  if (activeLevel().kind === 'roof') drawRoofPlan(ctx, T);
+  drawPreviews(ctx, T);
+  updateHud();
+  updateScaleBar();
+  updateTotArea();
+  updatePlanInfo();
+}
+
+/* Ghost of the level below, so you can trace walls over the story underneath. */
+function drawUnderlay(g, T){
+  if (!state.showUnder || !doc.active) return;
+  const l = doc.levels[doc.active - 1];
+  if (!l || l.kind === 'roof') return;
+  g.strokeStyle = '#ccd5e1';
+  g.lineWidth = 1;
+  for (const w of l.walls){
+    const half = studOf(w.stud).thickness / 2 * T.s;
+    const a = tw2s(T, w.x1, w.y1), b = tw2s(T, w.x2, w.y2);
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len * half, ny = dx / len * half;
+    g.beginPath();
+    g.moveTo(a.x + nx, a.y + ny); g.lineTo(b.x + nx, b.y + ny);
+    g.lineTo(b.x - nx, b.y - ny); g.lineTo(a.x - nx, a.y - ny);
+    g.closePath(); g.stroke();
+  }
+}
+
+/* Roof levels hold no drawable geometry — show the eave outline, ridge and hips. */
+function drawRoofPlan(g, T){
+  const geo = roofGeom(doc.active);
+  if (!geo) return;
+  const { x0, x1, y0, y1, ridgeX, type } = geo;
+  const a = tw2s(T, x0, y0), b = tw2s(T, x1, y1);
+  g.fillStyle = 'rgba(120,132,150,.10)';
+  g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+  g.strokeStyle = '#6b7280'; g.lineWidth = 1.5;
+  g.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+
+  const line = (p, q) => {
+    const s0 = tw2s(T, p.x, p.y), s1 = tw2s(T, q.x, q.y);
+    g.beginPath(); g.moveTo(s0.x, s0.y); g.lineTo(s1.x, s1.y); g.stroke();
+  };
+  g.strokeStyle = '#3f4756'; g.lineWidth = 2;
+  const xc = (x0 + x1) / 2, yc = (y0 + y1) / 2;
+  if (type === 'gable'){
+    ridgeX ? line({ x: x0, y: yc }, { x: x1, y: yc }) : line({ x: xc, y: y0 }, { x: xc, y: y1 });
+  } else if (type === 'hip'){
+    if (ridgeX){
+      const hs = (y1 - y0) / 2;
+      let xa = x0 + hs, xb = x1 - hs;
+      if (xa >= xb) xa = xb = xc;
+      line({ x: xa, y: yc }, { x: xb, y: yc });
+      g.lineWidth = 1.2;
+      line({ x: x0, y: y0 }, { x: xa, y: yc }); line({ x: x0, y: y1 }, { x: xa, y: yc });
+      line({ x: x1, y: y0 }, { x: xb, y: yc }); line({ x: x1, y: y1 }, { x: xb, y: yc });
+    } else {
+      const hs = (x1 - x0) / 2;
+      let ya = y0 + hs, yb = y1 - hs;
+      if (ya >= yb) ya = yb = yc;
+      line({ x: xc, y: ya }, { x: xc, y: yb });
+      g.lineWidth = 1.2;
+      line({ x: x0, y: y0 }, { x: xc, y: ya }); line({ x: x1, y: y0 }, { x: xc, y: ya });
+      line({ x: x0, y: y1 }, { x: xc, y: yb }); line({ x: x1, y: y1 }, { x: xc, y: yb });
+    }
+  } else if (type === 'shed'){
+    g.setLineDash([7, 5]);
+    ridgeX ? line({ x: x0, y: y0 }, { x: x1, y: y0 }) : line({ x: x0, y: y0 }, { x: x0, y: y1 });
+    g.setLineDash([]);
+  }
+  const c = tw2s(T, xc, yc);
+  g.font = '600 12px "Segoe UI", system-ui';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#5b6472';
+  g.fillText(roofTypeOf(type).label + ' roof · ' + (type === 'flat' ? 'flat' : geo.pitch * 12 + ':12'), c.x, c.y);
+}
+
+function tw2s(T, x, y){ return { x: x * T.s + T.ox, y: y * T.s + T.oy }; }
+
+function drawGrid(g, T, W, H){
+  if (!T.th.gridMinor || !state.layers.grid) return;
+  const gs = state.grid, step = gs * T.s;
+  if (step < 4) return;
+  const tl = s2w(0, 0), br = s2w(W, H);
+  g.lineWidth = 1;
+  for (let x = Math.floor(tl.x / gs) * gs; x <= br.x; x += gs){
+    const p = tw2s(T, x, 0);
+    g.strokeStyle = Math.abs(x % 120) < 1e-6 ? T.th.gridTen : Math.abs(x % 12) < 1e-6 ? T.th.gridFoot : T.th.gridMinor;
+    g.beginPath(); g.moveTo(p.x, 0); g.lineTo(p.x, H); g.stroke();
+  }
+  for (let y = Math.floor(tl.y / gs) * gs; y <= br.y; y += gs){
+    const p = tw2s(T, 0, y);
+    g.strokeStyle = Math.abs(y % 120) < 1e-6 ? T.th.gridTen : Math.abs(y % 12) < 1e-6 ? T.th.gridFoot : T.th.gridMinor;
+    g.beginPath(); g.moveTo(0, p.y); g.lineTo(W, p.y); g.stroke();
+  }
+}
+
+function renderScene(g, T, interactive){
+  const L = state.layers;
+  if (L.rooms) for (const r of doc.rooms) drawRoom(g, T, r, interactive && isSel('room', r));
+  if (L.stairs) for (const st of doc.stairs) drawStairs(g, T, st, interactive && isSel('stair', st));
+  if (L.walls) for (const w of doc.walls) drawWall(g, T, w, interactive && isSel('wall', w));
+  if (L.walls && L.openings) for (const o of doc.openings) drawOpening(g, T, o, interactive && isSel('opening', o));
+  if (L.walls) for (const w of doc.walls) drawWallLabel(g, T, w);
+  if (L.dims) for (const d of doc.dims) drawDim(g, T, d, interactive && isSel('dim', d));
+  if (L.texts) for (const t of doc.texts) drawText(g, T, t, interactive && isSel('text', t));
+  if (interactive && state.selected && state.selected.type === 'wall'){
+    const w = state.selected.obj;
+    for (const end of [1, 2]){
+      const p = tw2s(T, w['x' + end], w['y' + end]);
+      g.fillStyle = '#fff'; g.strokeStyle = T.th.wallSel; g.lineWidth = 2;
+      g.beginPath(); g.arc(p.x, p.y, 6, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+  }
+}
+const isSel = (type, obj) => {
+  const s = state.selected;
+  if (!s) return false;
+  if (s.type === 'multi') return s.items.some(i => i.type === type && i.obj === obj);
+  return s.type === type && s.obj === obj;
+};
+
+// Liang-Barsky: does segment intersect the axis-aligned rect?
+function segIntersectsRect(x1, y1, x2, y2, rx0, ry0, rx1, ry1){
+  let t0 = 0, t1 = 1;
+  const dx = x2 - x1, dy = y2 - y1;
+  const clip = (p, q) => {
+    if (p === 0) return q >= 0;
+    const t = q / p;
+    if (p < 0){ if (t > t1) return false; if (t > t0) t0 = t; }
+    else      { if (t < t0) return false; if (t < t1) t1 = t; }
+    return true;
+  };
+  return clip(-dx, x1 - rx0) && clip(dx, rx1 - x1) && clip(-dy, y1 - ry0) && clip(dy, ry1 - y1);
+}
+function itemsInRect(x0, y0, x1, y1){
+  const items = [];
+  const L = state.layers;
+  const inBox = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  if (L.walls) for (const w of doc.walls)
+    if (segIntersectsRect(w.x1, w.y1, w.x2, w.y2, x0, y0, x1, y1)) items.push({ type: 'wall', obj: w });
+  if (L.stairs) for (const st of doc.stairs)
+    if (inBox(st.x, st.y)) items.push({ type: 'stair', obj: st });
+  if (L.texts) for (const t of doc.texts)
+    if (inBox(t.x, t.y)) items.push({ type: 'text', obj: t });
+  if (L.dims) for (const d of doc.dims)
+    if (segIntersectsRect(d.x1, d.y1, d.x2, d.y2, x0, y0, x1, y1)) items.push({ type: 'dim', obj: d });
+  if (L.rooms) for (const r of doc.rooms)
+    if (r.pts.some(p => inBox(p.x, p.y))) items.push({ type: 'room', obj: r });
+  return items;
+}
+
+function drawRoom(g, T, r, sel){
+  const pts = r.pts.map(p => tw2s(T, p.x, p.y));
+  g.beginPath();
+  pts.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y));
+  g.closePath();
+  g.fillStyle = floorOf(r.floor).c2d;
+  g.fill();
+  if (sel){
+    g.strokeStyle = T.th.wallSel; g.lineWidth = 2; g.setLineDash([6, 4]);
+    g.stroke(); g.setLineDash([]);
+  }
+  const c = polyCentroid(r.pts), cp = tw2s(T, c.x, c.y);
+  const sqft = polyArea(r.pts) / 144;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '600 ' + (13 * T.k) + 'px "Segoe UI", system-ui';
+  g.fillStyle = T.th.roomName;
+  g.fillText(r.name, cp.x, cp.y - 8 * T.k);
+  g.font = (11.5 * T.k) + 'px "Segoe UI", system-ui';
+  g.fillStyle = T.th.roomArea;
+  g.fillText(sqft.toFixed(1) + ' ft²', cp.x, cp.y + 9 * T.k);
+}
+
+function drawWall(g, T, w, sel){
+  const half = studOf(w.stud).thickness / 2 * T.s;
+  const a = tw2s(T, w.x1, w.y1), b = tw2s(T, w.x2, w.y2);
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const l = Math.hypot(dx, dy) || 1;
+  const nx = -dy / l * half, ny = dx / l * half;
+  g.fillStyle = sel ? T.th.wallSel : T.th.wall;
+  g.beginPath();
+  g.moveTo(a.x + nx, a.y + ny); g.lineTo(b.x + nx, b.y + ny);
+  g.lineTo(b.x - nx, b.y - ny); g.lineTo(a.x - nx, a.y - ny);
+  g.closePath(); g.fill();
+  for (const p of [a, b]){ g.beginPath(); g.arc(p.x, p.y, half, 0, Math.PI * 2); g.fill(); }
+}
+function drawWallLabel(g, T, w){
+  const len = lengthOf(w);
+  if (len < 12) return;
+  const a = tw2s(T, w.x1, w.y1), b = tw2s(T, w.x2, w.y2);
+  if (Math.hypot(b.x - a.x, b.y - a.y) < 52 * T.k) return;
+  drawRotLabel(g, T, (a.x + b.x) / 2, (a.y + b.y) / 2,
+    Math.atan2(b.y - a.y, b.x - a.x), fmtFI(len),
+    -(studOf(w.stud).thickness / 2 * T.s + 9 * T.k), T.th.dim,
+    { kind: 'wall', obj: w });
+}
+function drawRotLabel(g, T, mx, my, ang, label, off, color, meta){
+  if (ang > Math.PI / 2 || ang < -Math.PI / 2){ ang += Math.PI; off = -off; }
+  g.save();
+  g.translate(mx, my); g.rotate(ang);
+  g.font = '600 ' + (11 * T.k) + 'px "Segoe UI", system-ui';
+  const tw = g.measureText(label).width;
+  g.fillStyle = T.th.labelBg;
+  g.fillRect(-tw / 2 - 4 * T.k, off - 8 * T.k, tw + 8 * T.k, 15 * T.k);
+  g.fillStyle = color;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(label, 0, off);
+  g.restore();
+  // register as an editable measurement (screen renders only, not print/export)
+  if (meta && T.th === TH.screen){
+    labelHits.push({
+      cx: mx - Math.sin(ang) * off, cy: my + Math.cos(ang) * off,
+      ang, w: tw + 8 * T.k, h: 15 * T.k, meta,
+    });
+  }
+}
+
+function clampOpening(o, w){
+  const len = lengthOf(w), half = o.width / 2;
+  if (len < o.width + 2){ o.pos = len / 2; return; }
+  o.pos = Math.max(half + 1, Math.min(len - half - 1, o.pos));
+}
+function drawOpening(g, T, o, sel){
+  const w = doc.walls.find(x => x.id === o.wallId);
+  if (!w) return;
+  clampOpening(o, w);
+  const v = wallVec(w);
+  const half = studOf(w.stud).thickness / 2;
+  const A = pointAtT(w, o.pos - o.width / 2), B = pointAtT(w, o.pos + o.width / 2);
+  const a = tw2s(T, A.x, A.y), b = tw2s(T, B.x, B.y);
+  const halfPx = half * T.s, nx = v.nx, ny = v.ny;
+
+  // cut the wall
+  const pad = 1.5 * T.k;
+  g.fillStyle = T.th.bg;
+  g.beginPath();
+  g.moveTo(a.x + nx * (halfPx + pad), a.y + ny * (halfPx + pad));
+  g.lineTo(b.x + nx * (halfPx + pad), b.y + ny * (halfPx + pad));
+  g.lineTo(b.x - nx * (halfPx + pad), b.y - ny * (halfPx + pad));
+  g.lineTo(a.x - nx * (halfPx + pad), a.y - ny * (halfPx + pad));
+  g.closePath(); g.fill();
+
+  const col = sel ? T.th.openSel : T.th.open;
+  g.strokeStyle = col; g.lineWidth = 1.5 * T.k;
+  for (const p of [a, b]){
+    g.beginPath();
+    g.moveTo(p.x + nx * halfPx, p.y + ny * halfPx);
+    g.lineTo(p.x - nx * halfPx, p.y - ny * halfPx);
+    g.stroke();
+  }
+  if (o.type === 'door'){
+    const hingeA = o.hinge !== -1;
+    const H = hingeA ? a : b, J = hingeA ? b : a;
+    const dl = Math.hypot(J.x - H.x, J.y - H.y) || 1;
+    const dux = (J.x - H.x) / dl, duy = (J.y - H.y) / dl;
+    const s = o.swing === -1 ? -1 : 1;
+    const px = -duy * s, py = dux * s;
+    const r = o.width * T.s;
+    g.beginPath(); g.moveTo(H.x, H.y); g.lineTo(H.x + px * r, H.y + py * r); g.stroke();
+    const a0 = Math.atan2(duy, dux), a1 = Math.atan2(py, px);
+    let sweep = a1 - a0;
+    while (sweep <= -Math.PI) sweep += Math.PI * 2;
+    while (sweep > Math.PI) sweep -= Math.PI * 2;
+    g.setLineDash([4 * T.k, 3 * T.k]);
+    g.beginPath(); g.arc(H.x, H.y, r, a0, a1, sweep < 0); g.stroke();
+    g.setLineDash([]);
+  } else {
+    g.lineWidth = 1.2 * T.k;
+    for (const sgn of [1, 0, -1]){
+      g.beginPath();
+      g.moveTo(a.x + nx * halfPx * sgn, a.y + ny * halfPx * sgn);
+      g.lineTo(b.x + nx * halfPx * sgn, b.y + ny * halfPx * sgn);
+      g.stroke();
+    }
+  }
+  drawRotLabel(g, T, (a.x + b.x) / 2, (a.y + b.y) / 2,
+    Math.atan2(b.y - a.y, b.x - a.x), fmtFI(o.width), halfPx + 10 * T.k, col,
+    o.id !== '_ghost' ? { kind: 'opening', obj: o } : null);
+}
+
+function dimLineGeom(d){
+  const dx = d.x2 - d.x1, dy = d.y2 - d.y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  return { a: { x: d.x1 + nx * d.off, y: d.y1 + ny * d.off }, b: { x: d.x2 + nx * d.off, y: d.y2 + ny * d.off } };
+}
+function drawDim(g, T, d, sel){
+  const geo = dimLineGeom(d);
+  const p1 = tw2s(T, d.x1, d.y1), p2 = tw2s(T, d.x2, d.y2);
+  const a = tw2s(T, geo.a.x, geo.a.y), b = tw2s(T, geo.b.x, geo.b.y);
+  const col = sel ? T.th.wallSel : T.th.dim;
+  g.strokeStyle = col; g.lineWidth = 1 * T.k;
+  const ol = Math.hypot(a.x - p1.x, a.y - p1.y) || 1;
+  const ex = (a.x - p1.x) / ol * 5 * T.k, ey = (a.y - p1.y) / ol * 5 * T.k;
+  g.beginPath();
+  g.moveTo(p1.x, p1.y); g.lineTo(a.x + ex, a.y + ey);
+  g.moveTo(p2.x, p2.y); g.lineTo(b.x + ex, b.y + ey);
+  g.moveTo(a.x, a.y); g.lineTo(b.x, b.y);
+  g.stroke();
+  const lang = Math.atan2(b.y - a.y, b.x - a.x);
+  for (const p of [a, b]){
+    g.save(); g.translate(p.x, p.y); g.rotate(lang + Math.PI / 4);
+    g.beginPath(); g.moveTo(-5 * T.k, 0); g.lineTo(5 * T.k, 0); g.stroke();
+    g.restore();
+  }
+  drawRotLabel(g, T, (a.x + b.x) / 2, (a.y + b.y) / 2, lang,
+    fmtFI(Math.hypot(d.x2 - d.x1, d.y2 - d.y1)), -9 * T.k, col,
+    { kind: 'dim', obj: d });
+}
+
+function drawText(g, T, t, sel){
+  const p = tw2s(T, t.x, t.y);
+  const px = Math.max(t.size * T.s, 8 * T.k);
+  g.font = '600 ' + px + 'px "Segoe UI", system-ui';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = sel ? T.th.wallSel : T.th.text;
+  g.fillText(t.text, p.x, p.y);
+  if (sel){
+    const w = g.measureText(t.text).width;
+    g.strokeStyle = T.th.wallSel; g.lineWidth = 1;
+    g.setLineDash([3, 3]);
+    g.strokeRect(p.x - w / 2 - 4, p.y - px / 2 - 3, w + 8, px + 6);
+    g.setLineDash([]);
+  }
+}
+
+/* -------- Staircase 2D symbol -------- */
+function drawStairs(g, T, st, sel){
+  const L = stairLayout(st);
+  const p = tw2s(T, st.x, st.y);
+  const s = T.s;
+  g.save();
+  g.translate(p.x, p.y);
+  g.rotate(st.rot * Math.PI / 180);
+  const line = sel ? T.th.furnSel : T.th.furnLine;
+  g.lineWidth = Math.max(1.1 * T.k, 1);
+  g.strokeStyle = line;
+  g.fillStyle = T.th.furnFill;
+  for (const r of L.rects){
+    g.fillRect(r.x0 * s, r.y0 * s, (r.x1 - r.x0) * s, (r.y1 - r.y0) * s);
+    g.strokeRect(r.x0 * s, r.y0 * s, (r.x1 - r.x0) * s, (r.y1 - r.y0) * s);
+  }
+  // walk line with UP arrow at the top
+  const path = L.path.map(q => ({ x: q.x * s, y: q.y * s }));
+  g.beginPath();
+  path.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y));
+  g.stroke();
+  const pa = path[path.length - 2], pb = path[path.length - 1];
+  const al = Math.hypot(pb.x - pa.x, pb.y - pa.y) || 1;
+  const ux = (pb.x - pa.x) / al, uy = (pb.y - pa.y) / al;
+  const ah = Math.min(5 * T.k + 2, al / 2);
+  g.beginPath();
+  g.moveTo(pb.x - ux * ah - uy * ah * 0.6, pb.y - uy * ah + ux * ah * 0.6);
+  g.lineTo(pb.x, pb.y);
+  g.lineTo(pb.x - ux * ah + uy * ah * 0.6, pb.y - uy * ah - ux * ah * 0.6);
+  g.stroke();
+  if (sel){
+    g.strokeStyle = T.th.furnSel; g.lineWidth = 1.5; g.setLineDash([4, 3]);
+    g.strokeRect(-L.w / 2 * s - 3, -L.d / 2 * s - 3, L.w * s + 6, L.d * s + 6);
+    g.setLineDash([]);
+  }
+  g.restore();
+  if (sel && st.id !== '_ghost'){
+    const a = st.rot * Math.PI / 180;
+    drawRotLabel(g, T, p.x, p.y, a, fmtFI(st.width),
+      -(L.d / 2 * s + 13 * T.k), T.th.furnSel, { kind: 'stairW', obj: st });
+  }
+}
+
+/* -------- 2D previews -------- */
+function drawPreviews(g, T){
+  const th = T.th;
+  if (state.roomDrag){
+    const r = state.roomDrag;
+    const a = tw2s(T, Math.min(r.x1, r.x2), Math.min(r.y1, r.y2));
+    const b = tw2s(T, Math.max(r.x1, r.x2), Math.max(r.y1, r.y2));
+    g.fillStyle = 'rgba(47,111,237,.08)';
+    g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    g.strokeStyle = th.preview; g.lineWidth = 1.5; g.setLineDash([6, 4]);
+    g.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    g.setLineDash([]);
+    const wIn = Math.abs(r.x2 - r.x1), hIn = Math.abs(r.y2 - r.y1);
+    if (wIn > 6) drawRotLabel(g, T, (a.x + b.x) / 2, a.y, 0, fmtFI(wIn), -10, th.preview);
+    if (hIn > 6) drawRotLabel(g, T, a.x, (a.y + b.y) / 2, Math.PI / 2, fmtFI(hIn), -10, th.preview);
+  }
+  if (state.drawing){
+    const w = { ...state.drawing, stud: state.stud };
+    drawWall(g, T, w, true);
+    const a = tw2s(T, w.x1, w.y1), b = tw2s(T, w.x2, w.y2);
+    if (lengthOf(w) > 0.5)
+      drawRotLabel(g, T, (a.x + b.x) / 2, (a.y + b.y) / 2,
+        Math.atan2(b.y - a.y, b.x - a.x), fmtFI(lengthOf(w)),
+        -(studOf(w.stud).thickness / 2 * T.s + 9), th.preview);
+  }
+  if (state.marquee){
+    const m = state.marquee;
+    const a = tw2s(T, Math.min(m.x1, m.x2), Math.min(m.y1, m.y2));
+    const b = tw2s(T, Math.max(m.x1, m.x2), Math.max(m.y1, m.y2));
+    g.fillStyle = 'rgba(47,111,237,.07)';
+    g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    g.strokeStyle = th.preview; g.lineWidth = 1; g.setLineDash([5, 4]);
+    g.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    g.setLineDash([]);
+  }
+  if (state.hoverOpening) drawOpening(g, T, state.hoverOpening, true);
+  if (state.stairGhost){
+    g.globalAlpha = 0.65;
+    drawStairs(g, T, state.stairGhost, true);
+    g.globalAlpha = 1;
+  }
+  if (state.dimStart){
+    const p = tw2s(T, state.dimStart.x, state.dimStart.y);
+    const c = tw2s(T, state.cursor.x, state.cursor.y);
+    g.strokeStyle = th.dim; g.lineWidth = 1; g.setLineDash([4, 4]);
+    g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(c.x, c.y); g.stroke();
+    g.setLineDash([]);
+    const len = Math.hypot(state.cursor.x - state.dimStart.x, state.cursor.y - state.dimStart.y);
+    if (len > 0.5)
+      drawRotLabel(g, T, (p.x + c.x) / 2, (p.y + c.y) / 2,
+        Math.atan2(c.y - p.y, c.x - p.x), fmtFI(len), -10, th.dim);
+  }
+}
+
+/* ==================================================================
+   3D RENDERING (tiny software renderer, painter's algorithm)
+   ================================================================== */
+const C3 = {
+  skyTop: '#cfe3fb', skyBot: '#eef4fb', ground: '#dfe6ed',
+  wall: '#ece6db', wallTop: '#b9b2a5',
+  door: '#a9744f', glass: '#aacdea',
+  roof: '#8b929c', soffit: '#ded8cd', fascia: '#f0ece4',
+  rim: '#d9d3c7', concrete: '#cfd0d2', concreteTop: '#b9babd',
+};
+function hex2rgb(h){
+  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+}
+// every face color stays a #rrggbb hex — the 3D shader and the elevation tinter
+// both re-parse it, so an rgb() string here would silently become NaN
+function shadeCss(hex, f){
+  const [r, g, b] = hex2rgb(hex);
+  return 'rgb(' + Math.round(r * f) + ',' + Math.round(g * f) + ',' + Math.round(b * f) + ')';
+}
+
+// A solid face: { pts: [{x,y,z}...], n: outward normal, color, alpha? }
+// Solids (walls, posts, stairs, floors, roof, door/window fillers) are
+// backface-culled and depth-sorted. Both the 3D view and the elevations render
+// this same face list — only the projection differs.
+function buildSolids(){
+  const faces = [];
+  const bases = levelBases();
+  doc.levels.forEach((l, i) => {
+    if (!l.visible) return;
+    if (l.kind === 'roof'){ roofSolids(faces, roofGeom(i)); return; }
+    levelSolids(faces, l, bases[i]);
+  });
+  return faces;
+}
+
+function levelSolids(faces, l, z){
+  const masonry = l.kind === 'foundation' || l.kind === 'basement';
+  const wallCol = masonry ? C3.concrete : C3.wall;
+  const wallTop = masonry ? C3.concreteTop : C3.wallTop;
+
+  // floor structure under each finished floor (a foundation has none). The
+  // exposed edge is the rim joist, so it keeps a band-board colour rather than
+  // the room's floor finish.
+  if (l.kind !== 'foundation' && state.layers.rooms){
+    for (const r of l.rooms)
+      boxFaces(faces, r.pts, z - FLOOR_SYS, z, masonry ? C3.concrete : C3.rim, floorOf(r.floor).c3d);
+  }
+
+  // walls (with door/window cuts)
+  if (state.layers.walls) for (const w of l.walls){
+    const v = wallVec(w);
+    const half = studOf(w.stud).thickness / 2;
+    for (const seg of wallSegments(w, l)){
+      const A = pointAtT(w, seg.t0), B = pointAtT(w, seg.t1);
+      const c = [
+        { x: A.x + v.nx * half, y: A.y + v.ny * half },
+        { x: B.x + v.nx * half, y: B.y + v.ny * half },
+        { x: B.x - v.nx * half, y: B.y - v.ny * half },
+        { x: A.x - v.nx * half, y: A.y - v.ny * half },
+      ];
+      boxFaces(faces, c, z + seg.z0, z + seg.z1, wallCol, wallTop);
+    }
+    // opening fillers
+    for (const o of l.openings.filter(o => o.wallId === w.id)){
+      const A = pointAtT(w, o.pos - o.width / 2), B = pointAtT(w, o.pos + o.width / 2);
+      const th = o.type === 'door' ? 1.5 : 1;
+      const c = [
+        { x: A.x + v.nx * th / 2, y: A.y + v.ny * th / 2 },
+        { x: B.x + v.nx * th / 2, y: B.y + v.ny * th / 2 },
+        { x: B.x - v.nx * th / 2, y: B.y - v.ny * th / 2 },
+        { x: A.x - v.nx * th / 2, y: A.y - v.ny * th / 2 },
+      ];
+      const H = heightOf(w.height || l.height).inches;
+      const head = Math.min(DOOR_HEAD, H);
+      if (o.type === 'door') boxFaces(faces, c, z, z + head, C3.door, C3.door);
+      else {
+        const winH = o.winH || 48;
+        boxFaces(faces, c, z + Math.max(0, head - winH), z + head, C3.glass, C3.glass, 0.6);
+      }
+    }
+  }
+
+  // corner posts fill the notch where two wall boxes meet at a shared endpoint
+  const posts = new Map();
+  for (const w of l.walls){
+    for (const [x, y] of [[w.x1, w.y1], [w.x2, w.y2]]){
+      const key = Math.round(x * 2) + ',' + Math.round(y * 2);
+      const e = posts.get(key) || { x, y, t: 0, h: 0, count: 0 };
+      e.t = Math.max(e.t, studOf(w.stud).thickness);
+      e.h = Math.max(e.h, heightOf(w.height || l.height).inches);
+      e.count++;
+      posts.set(key, e);
+    }
+  }
+  for (const e of posts.values()){
+    if (e.count < 2) continue;
+    const h = e.t / 2;
+    boxFaces(faces, [
+      { x: e.x - h, y: e.y - h }, { x: e.x + h, y: e.y - h },
+      { x: e.x + h, y: e.y + h }, { x: e.x - h, y: e.y + h },
+    ], z, z + e.h, wallCol, wallTop);
+  }
+
+  // staircases: one solid box per tread + landing, climbing from this floor
+  for (const st of l.stairs){
+    const L = stairLayout(st);
+    const a = st.rot * Math.PI / 180;
+    const cos = Math.cos(a), sin = Math.sin(a);
+    const toWorld = (lx, ly) => ({ x: st.x + lx * cos - ly * sin, y: st.y + lx * sin + ly * cos });
+    for (const r of L.rects){
+      boxFaces(faces, [
+        toWorld(r.x0, r.y0), toWorld(r.x1, r.y0),
+        toWorld(r.x1, r.y1), toWorld(r.x0, r.y1),
+      ], z, z + r.z, r.landing ? '#c8a26e' : '#b98d5f', '#d3ab77');
+    }
+  }
+}
+
+/* Every roof is a convex wedge/prism/pyramid, so orienting each face away from
+   the roof's centroid gives correct outward normals for culling. */
+function newell(pts){
+  let nx = 0, ny = 0, nz = 0;
+  for (let i = 0; i < pts.length; i++){
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    nx += (a.y - b.y) * (a.z + b.z);
+    ny += (a.z - b.z) * (a.x + b.x);
+    nz += (a.x - b.x) * (a.y + b.y);
+  }
+  return norm3({ x: nx, y: ny, z: nz });
+}
+function solidFace(faces, pts, color, center){
+  let n = newell(pts);
+  let cx = 0, cy = 0, cz = 0;
+  for (const p of pts){ cx += p.x; cy += p.y; cz += p.z; }
+  const m = pts.length;
+  const c = { x: cx / m - center.x, y: cy / m - center.y, z: cz / m - center.z };
+  if (dot3(n, c) < 0) n = { x: -n.x, y: -n.y, z: -n.z };
+  faces.push({ pts, n, color });
+}
+function roofSolids(faces, geo){
+  if (!geo) return;
+  const { x0, x1, y0, y1, z, h, ridgeX, type } = geo;
+  if (type === 'flat'){
+    boxFaces(faces, [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],
+      z, z + ROOF_THICK, C3.fascia, C3.roof);
+    return;
+  }
+  const C = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: z + h / 2 };
+  const p = (x, y, zz) => ({ x, y, z: zz });
+  const F = (pts, color) => solidFace(faces, pts, color, C);
+  F([p(x0, y0, z), p(x1, y0, z), p(x1, y1, z), p(x0, y1, z)], C3.soffit); // underside
+
+  if (type === 'shed'){
+    // the tall end and the two rake triangles are siding, not roofing
+    if (ridgeX){ // high edge runs along X at y0
+      F([p(x0, y0, z + h), p(x1, y0, z + h), p(x1, y1, z), p(x0, y1, z)], C3.roof);
+      F([p(x0, y0, z), p(x1, y0, z), p(x1, y0, z + h), p(x0, y0, z + h)], C3.wall);
+      F([p(x0, y0, z), p(x0, y0, z + h), p(x0, y1, z)], C3.wall);
+      F([p(x1, y0, z), p(x1, y1, z), p(x1, y0, z + h)], C3.wall);
+    } else {     // high edge runs along Y at x0
+      F([p(x0, y0, z + h), p(x0, y1, z + h), p(x1, y1, z), p(x1, y0, z)], C3.roof);
+      F([p(x0, y0, z), p(x0, y0, z + h), p(x0, y1, z + h), p(x0, y1, z)], C3.wall);
+      F([p(x0, y0, z), p(x1, y0, z), p(x0, y0, z + h)], C3.wall);
+      F([p(x0, y1, z), p(x0, y1, z + h), p(x1, y1, z)], C3.wall);
+    }
+  } else if (type === 'gable'){
+    if (ridgeX){
+      const yc = (y0 + y1) / 2;
+      F([p(x0, y0, z), p(x1, y0, z), p(x1, yc, z + h), p(x0, yc, z + h)], C3.roof);
+      F([p(x0, y1, z), p(x0, yc, z + h), p(x1, yc, z + h), p(x1, y1, z)], C3.roof);
+      F([p(x0, y0, z), p(x0, yc, z + h), p(x0, y1, z)], C3.wall);
+      F([p(x1, y0, z), p(x1, y1, z), p(x1, yc, z + h)], C3.wall);
+    } else {
+      const xc = (x0 + x1) / 2;
+      F([p(x0, y0, z), p(xc, y0, z + h), p(xc, y1, z + h), p(x0, y1, z)], C3.roof);
+      F([p(x1, y0, z), p(x1, y1, z), p(xc, y1, z + h), p(xc, y0, z + h)], C3.roof);
+      F([p(x0, y0, z), p(x1, y0, z), p(xc, y0, z + h)], C3.wall);
+      F([p(x0, y1, z), p(xc, y1, z + h), p(x1, y1, z)], C3.wall);
+    }
+  } else { // hip — ridge pulls in by the half-span at each end (a pyramid if it fully collapses)
+    if (ridgeX){
+      const yc = (y0 + y1) / 2, hs = (y1 - y0) / 2;
+      let xa = x0 + hs, xb = x1 - hs;
+      if (xa >= xb) xa = xb = (x0 + x1) / 2;
+      F([p(x0, y0, z), p(x1, y0, z), p(xb, yc, z + h), p(xa, yc, z + h)], C3.roof);
+      F([p(x0, y1, z), p(xa, yc, z + h), p(xb, yc, z + h), p(x1, y1, z)], C3.roof);
+      F([p(x0, y0, z), p(xa, yc, z + h), p(x0, y1, z)], C3.roof);
+      F([p(x1, y0, z), p(x1, y1, z), p(xb, yc, z + h)], C3.roof);
+    } else {
+      const xc = (x0 + x1) / 2, hs = (x1 - x0) / 2;
+      let ya = y0 + hs, yb = y1 - hs;
+      if (ya >= yb) ya = yb = (y0 + y1) / 2;
+      F([p(x0, y0, z), p(xc, ya, z + h), p(xc, yb, z + h), p(x0, y1, z)], C3.roof);
+      F([p(x1, y0, z), p(x1, y1, z), p(xc, yb, z + h), p(xc, ya, z + h)], C3.roof);
+      F([p(x0, y0, z), p(x1, y0, z), p(xc, ya, z + h)], C3.roof);
+      F([p(x0, y1, z), p(xc, yb, z + h), p(x1, y1, z)], C3.roof);
+    }
+  }
+}
+
+function boxFaces(faces, c, z0, z1, sideColor, topColor, alpha){
+  // c = n corners (x,y) in loop order; emit n sides + top with outward normals
+  const m = c.length;
+  let bx = 0, by = 0;
+  for (const p of c){ bx += p.x; by += p.y; }
+  bx /= m; by /= m;
+  for (let i = 0; i < m; i++){
+    const p = c[i], q = c[(i + 1) % m];
+    let n = norm3({ x: q.y - p.y, y: -(q.x - p.x), z: 0 });
+    const fc = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    if (n.x * (fc.x - bx) + n.y * (fc.y - by) < 0) n = { x: -n.x, y: -n.y, z: 0 };
+    faces.push({ pts: [
+      { x: p.x, y: p.y, z: z0 }, { x: q.x, y: q.y, z: z0 },
+      { x: q.x, y: q.y, z: z1 }, { x: p.x, y: p.y, z: z1 },
+    ], n, color: sideColor, alpha });
+  }
+  faces.push({ pts: c.map(p => ({ x: p.x, y: p.y, z: z1 })), n: { x: 0, y: 0, z: 1 }, color: topColor, alpha });
+}
+function wallSegments(w, lvl){
+  const l = lvl || activeLevel();
+  const len = lengthOf(w);
+  const H = heightOf(w.height || l.height).inches;
+  const ops = l.openings.filter(o => o.wallId === w.id).sort((a, b) => a.pos - b.pos);
+  const segs = [];
+  let cur = 0;
+  for (const o of ops){
+    const a = Math.max(0, o.pos - o.width / 2), b = Math.min(len, o.pos + o.width / 2);
+    if (a > cur + 0.1) segs.push({ t0: cur, t1: a, z0: 0, z1: H });
+    const head = Math.min(DOOR_HEAD, H);
+    if (o.type === 'door'){
+      if (head < H) segs.push({ t0: a, t1: b, z0: head, z1: H });
+    } else {
+      const winH = o.winH || 48;
+      const sill = Math.max(0, head - winH);
+      if (sill > 0.1) segs.push({ t0: a, t1: b, z0: 0, z1: sill });
+      if (head < H) segs.push({ t0: a, t1: b, z0: head, z1: H });
+    }
+    cur = Math.max(cur, b);
+  }
+  if (cur < len - 0.1) segs.push({ t0: cur, t1: len, z0: 0, z1: H });
+  return segs;
+}
+function render3d(){
+  const W = stage.clientWidth, H = stage.clientHeight;
+  // sky
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, C3.skyTop);
+  grad.addColorStop(1, C3.skyBot);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  const cam = state.cam;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+  const eye = {
+    x: cam.tx + cam.dist * cp * sy,
+    y: cam.ty + cam.dist * cp * cy,
+    z: cam.tz + cam.dist * sp,
+  };
+  const fw = norm3(sub3({ x: cam.tx, y: cam.ty, z: cam.tz }, eye));
+  const right = norm3(cross3(fw, { x: 0, y: 0, z: 1 }));
+  const up = cross3(right, fw);
+  const f = (H / 2) / Math.tan(Math.PI / 6); // 60° fov
+  const near = 4;
+
+  const toCam = p => {
+    const d = sub3(p, eye);
+    return { x: dot3(d, right), y: dot3(d, up), z: dot3(d, fw) };
+  };
+  // Sutherland–Hodgman clip against the near plane, so faces partially behind
+  // the camera get trimmed instead of vanishing entirely
+  const clipNear = pts => {
+    const out = [];
+    for (let i = 0; i < pts.length; i++){
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const ain = a.z >= near, bin = b.z >= near;
+      if (ain) out.push(a);
+      if (ain !== bin){
+        const t = (near - a.z) / (b.z - a.z);
+        out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: near });
+      }
+    }
+    return out;
+  };
+  const paint = (pts3, fill, alpha) => {
+    const cl = clipNear(pts3.map(toCam));
+    if (cl.length < 3) return;
+    ctx.globalAlpha = alpha || 1;
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    for (let i = 0; i < cl.length; i++){
+      const q = cl[i];
+      const sx = W / 2 + q.x * f / q.z, sy2 = H / 2 - q.y * f / q.z;
+      i ? ctx.lineTo(sx, sy2) : ctx.moveTo(sx, sy2);
+    }
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 1;
+  };
+
+  const sun = norm3({ x: 0.45, y: 0.3, z: 0.85 });
+  const gz = gradeZ();
+
+  // solids: backface-cull with outward normals, then painter-sort
+  const above = [], below = [];
+  for (const face of buildSolids()){
+    let cx = 0, cyy = 0, cz = 0, top = -Infinity;
+    for (const p of face.pts){ cx += p.x; cyy += p.y; cz += p.z; top = Math.max(top, p.z); }
+    const m = face.pts.length;
+    const cen = { x: cx / m, y: cyy / m, z: cz / m };
+    if (dot3(face.n, sub3(eye, cen)) <= 0) continue; // facing away
+    const dx = cen.x - eye.x, dy = cen.y - eye.y, dz = cen.z - eye.z;
+    (top <= gz + 0.5 ? below : above).push({ face, dist: dx * dx + dy * dy + dz * dz });
+  }
+  const paintAll = list => {
+    list.sort((a, b) => b.dist - a.dist);
+    for (const v of list){
+      const lum = 0.5 + 0.5 * Math.max(0.12, dot3(v.face.n, sun));
+      paint(v.face.pts, shadeCss(v.face.color, lum), v.face.alpha);
+    }
+  };
+  const paintGround = () => {
+    const b = allBounds() || { minX: -120, minY: -120, maxX: 120, maxY: 120 };
+    const gm = 300;
+    paint([
+      { x: b.minX - gm, y: b.minY - gm, z: gz }, { x: b.maxX + gm, y: b.minY - gm, z: gz },
+      { x: b.maxX + gm, y: b.maxY + gm, z: gz }, { x: b.minX - gm, y: b.maxY + gm, z: gz },
+    ], C3.ground);
+  };
+  // below-grade levels go under the ground plane unless x-ray is on
+  if (state.xray) paintAll(below.concat(above));
+  else { paintAll(below); paintGround(); paintAll(above); }
+}
+const sub3 = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const dot3 = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross3 = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+function norm3(v){ const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; }
+
+/* ==================================================================
+   ELEVATIONS — orthographic projections of the same solid faces
+   ================================================================== */
+// d = the direction the viewer looks. Screen-right is up × d.
+const ELEV_DIRS = [
+  { id: 'front', short: 'Front', label: 'Front elevation', d: { x: 0, y: -1 } },
+  { id: 'right', short: 'Right', label: 'Right elevation', d: { x: -1, y: 0 } },
+  { id: 'back',  short: 'Rear',  label: 'Rear elevation',  d: { x: 0, y: 1 } },
+  { id: 'left',  short: 'Left',  label: 'Left elevation',  d: { x: 1, y: 0 } },
+];
+const elevRight = d => ({ x: -d.y, y: d.x });
+
+// wash each face toward white; faces square to the viewer stay the most saturated
+function elevTint(hex, k, alpha){
+  const [r, g, b] = hex2rgb(hex);
+  const w = 0.52 - 0.18 * k;
+  const m = c => Math.round(c + (255 - c) * w);
+  return alpha != null && alpha < 1
+    ? 'rgba(' + m(r) + ',' + m(g) + ',' + m(b) + ',.6)'
+    : 'rgb(' + m(r) + ',' + m(g) + ',' + m(b) + ')';
+}
+function fmtElev(z, grade){
+  const dz = z - grade;
+  return (dz < -0.01 ? '-' : '+') + fmtFI(Math.abs(dz));
+}
+
+function drawElevations(){
+  const W = stage.clientWidth, H = stage.clientHeight;
+  ctx.fillStyle = '#eef1f5';
+  ctx.fillRect(0, 0, W, H);
+  const solids = buildSolids();
+  const b = allBounds();
+  if (!b || !solids.length){
+    ctx.fillStyle = '#8a93a3';
+    ctx.font = '13px "Segoe UI", system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Draw walls on the 2D plan — the elevations build themselves.', W / 2, H / 2);
+    return;
+  }
+  const grade = gradeZ();
+  let zmin = 0, zmax = grade + 96;
+  for (const f of solids) for (const p of f.pts){
+    if (p.z < zmin) zmin = p.z;
+    if (p.z > zmax) zmax = p.z;
+  }
+  const dirs = state.elev.dir === 'all' ? ELEV_DIRS : ELEV_DIRS.filter(d => d.id === state.elev.dir);
+  const cols = dirs.length > 1 ? 2 : 1, rows = dirs.length > 2 ? 2 : 1;
+  const pw = W / cols, ph = H / rows;
+  const pad = 62;
+  // one shared scale, so the four views read as a drawing set
+  const uw = Math.max(b.maxX - b.minX, b.maxY - b.minY, 24);
+  const zh = Math.max(zmax - zmin, 24);
+  const s = Math.max(0.02, Math.min((pw - pad * 2) / uw, (ph - pad * 2) / zh)) * state.elev.zoom;
+  const cen = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+  const zc = (zmin + zmax) / 2;
+  const bases = levelBases();
+
+  dirs.forEach((dir, i) => {
+    const px = (i % cols) * pw, py = Math.floor(i / cols) * ph;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip();
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(px, py, pw, ph);
+    elevPanel(dir, solids, bases, grade, zmax, {
+      ox: px + pw / 2 + state.elev.ox, oy: py + ph / 2 + state.elev.oy, s, cen, zc,
+    }, px, py, pw, ph);
+    ctx.restore();
+    ctx.strokeStyle = '#dde3ec'; ctx.lineWidth = 1;
+    ctx.strokeRect(px + .5, py + .5, pw - 1, ph - 1);
+  });
+}
+
+function elevPanel(dir, solids, bases, grade, zmax, V, px, py, pw, ph){
+  const r = elevRight(dir.d);
+  const d3 = { x: dir.d.x, y: dir.d.y, z: 0 };
+  const uc = V.cen.x * r.x + V.cen.y * r.y;
+  const P = p => ({ x: V.ox + (p.x * r.x + p.y * r.y - uc) * V.s, y: V.oy + (V.zc - p.z) * V.s });
+  const gy = V.oy + (V.zc - grade) * V.s;
+
+  // earth below the grade line
+  if (gy < py + ph){
+    ctx.save();
+    ctx.beginPath(); ctx.rect(px, Math.max(py, gy), pw, py + ph - Math.max(py, gy)); ctx.clip();
+    ctx.fillStyle = '#e9edf2';
+    ctx.fillRect(px, gy, pw, py + ph - gy);
+    ctx.strokeStyle = '#c3cbd6'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = px - ph; x < px + pw + ph; x += 10){ ctx.moveTo(x, py + ph); ctx.lineTo(x + ph, py + ph - ph); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // faces square-on to the view (normal · d == 0) are edge-on — nothing to draw
+  const vis = [];
+  for (const f of solids){
+    const k = dot3(f.n, d3);
+    if (k >= -1e-6) continue;
+    let dep = 0, top = -Infinity;
+    for (const p of f.pts){ dep += p.x * d3.x + p.y * d3.y; top = Math.max(top, p.z); }
+    vis.push({ f, dep: dep / f.pts.length, k: -k, below: top <= grade + 0.5 });
+  }
+  vis.sort((a, b) => b.dep - a.dep); // farthest first
+  for (const v of vis){
+    const pts = v.f.pts.map(P);
+    ctx.beginPath();
+    pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y));
+    ctx.closePath();
+    if (v.below){ // below grade: dashed outline only, per drafting convention
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = '#9aa4b2'; ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.fillStyle = elevTint(v.f.color, v.k, v.f.alpha);
+      ctx.fill();
+      ctx.strokeStyle = '#39404e'; ctx.lineWidth = 0.9;
+      ctx.stroke();
+    }
+  }
+
+  // grade line
+  ctx.strokeStyle = '#2b3240'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(px, gy); ctx.lineTo(px + pw, gy); ctx.stroke();
+
+  // datum lines: each finished floor, the top plate, and the ridge
+  const marks = [];
+  doc.levels.forEach((l, i) => { if (l.kind !== 'roof') marks.push({ z: bases[i], t: l.name }); });
+  const tops = doc.levels.map((l, i) => ({ l, i })).filter(o => o.l.kind !== 'roof');
+  if (tops.length){
+    const t = tops[tops.length - 1];
+    marks.push({ z: bases[t.i] + levelWallH(t.l), t: 'T.O. plate' });
+  }
+  const ri = doc.levels.findIndex(l => l.kind === 'roof');
+  if (ri >= 0 && doc.levels[ri].visible){
+    const g = roofGeom(ri);
+    if (g && g.h > ROOF_THICK) marks.push({ z: g.z + g.h, t: 'Ridge' });
+  }
+  ctx.font = '10px "Segoe UI", system-ui';
+  ctx.textBaseline = 'alphabetic';
+  for (const m of marks){
+    const y = V.oy + (V.zc - m.z) * V.s;
+    if (y < py + 22 || y > py + ph - 6) continue;
+    ctx.strokeStyle = '#c2cad6'; ctx.lineWidth = 1;
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath(); ctx.moveTo(px + 10, y); ctx.lineTo(px + pw - 10, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#8a93a3';
+    ctx.textAlign = 'right';
+    ctx.fillText(m.t + '  ' + fmtElev(m.z, grade), px + pw - 12, y - 3);
+  }
+
+  // panel title
+  ctx.font = '600 12.5px "Segoe UI", system-ui';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1f2937';
+  ctx.fillText(dir.label, px + 12, py + 16);
+  ctx.font = '10.5px "Segoe UI", system-ui';
+  ctx.fillStyle = '#8a93a3';
+  ctx.fillText('overall height ' + fmtFI(zmax - grade) + ' above grade', px + 12, py + 32);
+}
+
+/* ==================================================================
+   FRAMING VIEW — auto floor joists + lumber takeoff
+   ================================================================== */
+function joistPlanForRoom(r){
+  const xs = r.pts.map(p => p.x), ys = r.pts.map(p => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const W = x1 - x0, D = y1 - y0;
+  const oc = state.joistOC;
+  const alongX = W <= D;          // joists span the shorter dimension
+  const span = alongX ? W : D;
+  const runLen = alongX ? D : W;  // laid out along the longer one
+  const positions = [];
+  for (let t = 0; t <= runLen - 1.5; t += oc) positions.push(t);
+  if (!positions.length || positions[positions.length - 1] < runLen - 1.5)
+    positions.push(Math.max(0, runLen - 1.5));
+  // stock length: span rounded up to the next 2-ft increment
+  const stockFt = Math.max(8, Math.ceil(span / 12 / 2) * 2);
+  // size from the span chart; a manual pick still flags rooms it can't carry
+  const req = requiredJoist(span, oc);
+  const size = state.joist === 'auto' ? (req || '2x12') : state.joist;
+  const undersized = span > ((JOIST_SPANS[size] || {})[oc] || 0) + 0.5;
+  return { x0, y0, x1, y1, W, D, alongX, span, runLen, positions,
+           count: positions.length, stockFt, size, req, undersized };
+}
+
+function drawFramingView(){
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const T = { s: pxPerInch(), ox: state.origin.x, oy: state.origin.y, k: 1, th: TH.screen };
+  labelHits = [];
+  ctx.fillStyle = T.th.bg;
+  ctx.fillRect(0, 0, W, H);
+  drawGrid(ctx, T, W, H);
+  for (const r of doc.rooms){
+    const pts = r.pts.map(p => tw2s(T, p.x, p.y));
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.closePath();
+    ctx.fillStyle = '#f3f5f8';
+    ctx.fill();
+  }
+  for (const r of doc.rooms) drawJoists(ctx, T, r);
+  for (const w of doc.walls) drawWall(ctx, T, w, false);
+  for (const o of doc.openings) drawOpening(ctx, T, o, false);
+  for (const st of doc.stairs) drawStairs(ctx, T, st, false);
+  for (const w of doc.walls) drawWallLabel(ctx, T, w);
+  if (activeLevel().kind === 'roof') drawRoofPlan(ctx, T);
+}
+function drawJoists(g, T, r){
+  const J = joistPlanForRoom(r);
+  if (J.span < 6 || J.runLen < 6) return;
+  const s = T.s;
+  g.fillStyle = 'rgba(201,154,99,.5)';
+  g.strokeStyle = '#8a6a44';
+  g.lineWidth = Math.max(0.8, 0.9 * T.k);
+  for (const t of J.positions){
+    const rx = J.alongX ? J.x0 : J.x0 + t;
+    const ry = J.alongX ? J.y0 + t : J.y0;
+    const rw = J.alongX ? J.W : 1.5;
+    const rh = J.alongX ? 1.5 : J.D;
+    const p = tw2s(T, rx, ry);
+    g.fillRect(p.x, p.y, rw * s, rh * s);
+    g.strokeRect(p.x, p.y, rw * s, rh * s);
+  }
+  // rim/band joists cap the ends of the span
+  g.fillStyle = 'rgba(138,106,68,.65)';
+  for (const end of [0, 1]){
+    const rx = J.alongX ? (end ? J.x1 - 1.5 : J.x0) : J.x0;
+    const ry = J.alongX ? J.y0 : (end ? J.y1 - 1.5 : J.y0);
+    const rw = J.alongX ? 1.5 : J.W;
+    const rh = J.alongX ? J.D : 1.5;
+    const p = tw2s(T, rx, ry);
+    g.fillRect(p.x, p.y, rw * s, rh * s);
+  }
+  // label
+  const c = polyCentroid(r.pts), cp = tw2s(T, c.x, c.y);
+  const l1 = joistSizeLabel(J.size) + ' @ ' + state.joistOC + '" OC'
+    + (state.joist === 'auto' ? ' · auto' : '');
+  const l2 = J.count + ' pcs · ' + J.stockFt + "' stock · span " + fmtFI(J.span);
+  const warn = !J.undersized ? null
+    : J.req ? '⚠ over span — chart calls for ' + joistSizeLabel(J.req)
+            : '⚠ over span — needs engineered joists';
+  g.font = '600 ' + (12 * T.k) + 'px "Segoe UI", system-ui';
+  let tw = Math.max(g.measureText(l1).width, g.measureText(l2).width);
+  if (warn) tw = Math.max(tw, g.measureText(warn).width);
+  const hh = warn ? 26 : 17;
+  g.fillStyle = 'rgba(255,255,255,.92)';
+  g.fillRect(cp.x - tw / 2 - 6, cp.y - hh, tw + 12, hh * 2);
+  g.fillStyle = '#5c4a33';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(l1, cp.x, cp.y - (warn ? 16 : 8));
+  g.font = (11 * T.k) + 'px "Segoe UI", system-ui';
+  g.fillText(l2, cp.x, cp.y + (warn ? 0 : 8));
+  if (warn){
+    g.font = '600 ' + (11 * T.k) + 'px "Segoe UI", system-ui';
+    g.fillStyle = '#d33c3c';
+    g.fillText(warn, cp.x, cp.y + 16);
+  }
+}
+
+// whole-building takeoff: every level, plus the roof
+function buildMaterialList(){
+  const rows = [];
+  const byLen = {}, byStud = {}, underspan = [];
+  let rimLf = 0, subfloorSqft = 0, stemLf = 0, openings = 0, hdrLf = 0;
+
+  doc.levels.forEach((l, i) => {
+    if (l.kind === 'roof') return;
+    if (l.kind !== 'foundation'){
+      for (const r of l.rooms){
+        const J = joistPlanForRoom(r);
+        if (J.span < 6) continue;
+        const key = J.size + '|' + J.stockFt;
+        byLen[key] = (byLen[key] || 0) + J.count;
+        if (J.undersized) underspan.push(r.name + ' — ' + l.name);
+        rimLf += 2 * J.runLen / 12;
+        subfloorSqft += polyArea(r.pts) / 144;
+      }
+    }
+    for (const w of l.walls){
+      const len = lengthOf(w);
+      const ops = l.openings.filter(o => o.wallId === w.id);
+      if (l.kind === 'foundation' || l.kind === 'basement'){ stemLf += len / 12; continue; }
+      const st = studOf(w.stud);
+      const e = byStud[st.id] || (byStud[st.id] = { studs: 0, plateLf: 0, sheath: 0 });
+      e.studs += Math.ceil(len / 16) + 1 + ops.length * 2;
+      e.plateLf += len / 12 * 3;
+      e.sheath += (len / 12) * (heightOf(w.height || l.height).inches / 12);
+    }
+    openings += l.openings.length;
+    hdrLf += l.openings.reduce((s, o) => s + 2 * (o.width + 6) / 12, 0);
+  });
+
+  for (const key of Object.keys(byLen).sort()){
+    const [sz, len] = key.split('|');
+    rows.push(['Floor joists', joistSizeLabel(sz) + ' × ' + len + "'", byLen[key] + ' pcs',
+      state.joist === 'auto' ? 'sized by span chart' : '']);
+  }
+  if (underspan.length)
+    rows.push(['⚠ Over span', '', underspan.length + ' room' + (underspan.length > 1 ? 's' : ''),
+      underspan.join('; ')]);
+  if (rimLf > 0)
+    rows.push(['Rim / band', 'match joists', Math.ceil(rimLf) + ' lf', 'caps joist ends']);
+  if (subfloorSqft > 0)
+    rows.push(['Subfloor', '4×8 T&G', Math.ceil(subfloorSqft / 32) + ' sheets', Math.round(subfloorSqft) + ' ft²']);
+  if (stemLf > 0)
+    rows.push(['Foundation wall', 'Concrete', Math.ceil(stemLf) + ' lf', 'below-grade levels']);
+  for (const id of Object.keys(byStud)){
+    const e = byStud[id];
+    const dim = ((STUDS.find(s => s.id === id) || {}).label || id).split(' ')[0];
+    rows.push(['Wall studs', dim, e.studs + ' pcs', '16" OC + kings/jacks']);
+    rows.push(['Plates', dim, Math.ceil(e.plateLf) + ' lf', 'bottom + double top']);
+    rows.push(['Wall sheathing', '4×8 OSB', Math.ceil(e.sheath / 32) + ' sheets', '']);
+  }
+  if (openings)
+    rows.push(['Headers', '2×10 (dbl)', openings + ' openings', Math.ceil(hdrLf) + ' lf']);
+
+  const ri = doc.levels.findIndex(l => l.kind === 'roof');
+  if (ri >= 0){
+    const g = roofGeom(ri);
+    if (g){
+      const sx = g.x1 - g.x0, sy = g.y1 - g.y0;
+      let area, rafters = 0, slope = 0;
+      if (g.type === 'flat'){
+        area = sx * sy;
+      } else if (g.type === 'shed'){
+        slope = Math.hypot(g.span, g.h);
+        area = slope * g.run;
+        rafters = Math.ceil(g.run / 16) + 1;
+      } else {
+        slope = Math.hypot(g.span / 2, g.h);
+        area = 2 * slope * g.run;
+        rafters = 2 * (Math.ceil(g.run / 16) + 1);
+      }
+      area /= 144;
+      const pitchTxt = g.type === 'flat' ? 'flat' : (g.pitch * 12) + ':12';
+      if (rafters)
+        rows.push(['Rafters', '2×8 × ' + Math.max(8, Math.ceil(slope / 24) * 2) + "'", rafters + ' pcs',
+          roofTypeOf(g.type).label + ' ' + pitchTxt + ' @ 16" OC']);
+      rows.push(['Roof sheathing', '4×8 OSB', Math.ceil(area / 32) + ' sheets', Math.round(area) + ' ft²']);
+      rows.push(['Roofing', 'Shingles', Math.ceil(area / 100) + ' squares', '1 square = 100 ft²']);
+    }
+  }
+  return rows;
+}
+function renderMatList(){
+  const rows = buildMaterialList();
+  let html = '<h3>Lumber takeoff — ' + escAttr(doc.name || 'Untitled') + '</h3>';
+  if (!rows.length){
+    html += '<p class="note">Draw rooms on the 2D plan and joists + a material list appear here automatically.</p>';
+  } else {
+    html += '<table><tr><th>Use</th><th>Size</th><th class="num">Qty</th><th>Notes</th></tr>';
+    for (const r of rows)
+      html += '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td class="num">' + r[2] + '</td><td style="color:var(--muted)">' + r[3] + '</td></tr>';
+    html += '</table>';
+    html += '<p class="note">Whole building — all ' + doc.levels.length + ' level'
+      + (doc.levels.length === 1 ? '' : 's') + '. Joists span each room\'s short direction at ' + state.joistOC
+      + '" on-center, sized ' + (state.joist === 'auto'
+        ? 'automatically from a span chart (SPF #2, 40 psf live / 10 dead, L/360)'
+        : 'as ' + joistSizeLabel(state.joist) + ' — rooms beyond the chart\'s span are flagged ⚠')
+      + '. Change size/spacing under Defaults. Rough estimate — no waste factor; verify against local code.</p>';
+  }
+  $('matList').innerHTML = html;
+}
+
+const VIEW_BTN = { '2d': 'v2d', framing: 'vfr', elev: 'vel', '3d': 'v3d' };
+// shared chrome: which floating panels a view shows, and a clean interaction slate
+function setViewChrome(view){
+  state.view = view;
+  for (const [v, id] of Object.entries(VIEW_BTN)) $(id).classList.toggle('active', v === view);
+  select(null);
+  state.drawing = null; state.roomDrag = null; state.dimStart = null;
+  state.hoverOpening = null; state.stairGhost = null; state.marquee = null;
+  const plan = view === '2d' || view === 'framing';
+  $('scalebar').style.display = plan ? '' : 'none';
+  $('hud').style.display = plan ? '' : 'none';
+  $('toolHint').style.display = view === 'elev' ? 'none' : '';
+  $('matList').classList.toggle('show', view === 'framing');
+  $('elevBar').classList.toggle('show', view === 'elev');
+}
+
+function enterFraming(){
+  setViewChrome('framing');
+  $('ttName').textContent = 'Framing';
+  $('ttHint').textContent = 'auto floor joists · drag to pan · scroll to zoom · Esc back to plan';
+  canvas.style.cursor = 'grab';
+  renderMatList();
+  draw();
+}
+
+function enterElev(){
+  setViewChrome('elev');
+  state.elev.zoom = 1; state.elev.ox = 0; state.elev.oy = 0;
+  renderElevBar();
+  canvas.style.cursor = 'grab';
+  draw();
+}
+
+function enter3d(){
+  setViewChrome('3d');
+  // aim camera at the whole building
+  const b = allBounds();
+  if (b){
+    state.cam.tx = (b.minX + b.maxX) / 2;
+    state.cam.ty = (b.minY + b.maxY) / 2;
+    state.cam.tz = (gradeZ() + buildingTopZ()) / 2;
+    const span = Math.max(b.maxX - b.minX, b.maxY - b.minY, buildingTopZ(), 120);
+    state.cam.dist = span * 1.5 + 180;
+  }
+  $('ttName').textContent = '3D View';
+  $('ttHint').textContent = 'drag to orbit · scroll to zoom · right-drag to pan · 2D Plan to edit';
+  canvas.style.cursor = 'grab';
+  draw();
+}
+function enter2d(){
+  setViewChrome('2d');
+  setTool(state.tool);
+  draw();
+}
+$('v3d').addEventListener('click', enter3d);
+$('v2d').addEventListener('click', enter2d);
+$('vfr').addEventListener('click', enterFraming);
+$('vel').addEventListener('click', enterElev);
+
+function renderElevBar(){
+  const opts = [{ id: 'all', short: 'All 4' }].concat(ELEV_DIRS);
+  $('elevBar').innerHTML = opts.map(o =>
+    '<button data-dir="' + o.id + '"' + (o.id === state.elev.dir ? ' class="active"' : '') + '>' + o.short + '</button>').join('');
+  $('elevBar').querySelectorAll('button').forEach(b =>
+    b.addEventListener('click', () => {
+      state.elev.dir = b.dataset.dir;
+      state.elev.ox = 0; state.elev.oy = 0; state.elev.zoom = 1;
+      renderElevBar(); draw();
+    }));
+}
+
+/* ==================================================================
+   INTERACTION
+   ================================================================== */
+function evtWorld(e){
+  const r = canvas.getBoundingClientRect();
+  return s2w(e.clientX - r.left, e.clientY - r.top);
+}
+function evtScreen(e){
+  const r = canvas.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// release keyboard focus after clicking buttons/dropdowns so shortcuts keep working
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) b.blur();
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.tagName === 'SELECT' || t.type === 'checkbox') t.blur();
+});
+
+canvas.addEventListener('mousedown', e => {
+  if (state.view === '3d'){
+    state.camDrag = {
+      mode: (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit',
+      sx: e.clientX, sy: e.clientY,
+      yaw: state.cam.yaw, pitch: state.cam.pitch,
+      tx: state.cam.tx, ty: state.cam.ty,
+    };
+    canvas.style.cursor = 'grabbing';
+    e.preventDefault();
+    return;
+  }
+  if (state.view === 'elev'){
+    if (e.button === 0 || e.button === 1){
+      state.panning = { elev: true, sx: e.clientX, sy: e.clientY, ox: state.elev.ox, oy: state.elev.oy };
+      canvas.style.cursor = 'grabbing';
+      e.preventDefault();
+    }
+    return;
+  }
+  if (state.view === 'framing'){
+    // read-only view: any drag pans
+    if (e.button === 0 || e.button === 1){
+      state.panning = { sx: e.clientX, sy: e.clientY, ox: state.origin.x, oy: state.origin.y };
+      canvas.style.cursor = 'grabbing';
+      e.preventDefault();
+    }
+    return;
+  }
+  const p = evtWorld(e);
+  const sp = evtScreen(e);
+  if (e.button === 1 || (e.button === 0 && state.spaceDown)){
+    state.panning = { sx: e.clientX, sy: e.clientY, ox: state.origin.x, oy: state.origin.y };
+    e.preventDefault();
+    return;
+  }
+  if (e.button !== 0) return;
+  // a roof level carries no drawable floor geometry
+  if (activeLevel().kind === 'roof' && ROOF_BLOCKED.includes(state.tool)) return;
+
+  switch (state.tool){
+    case 'stairs': {
+      if (state.stairGhost){
+        const st = { ...state.stairGhost, id: uid() };
+        mutate(() => doc.stairs.push(st));
+        select({ type: 'stair', obj: st });
+      }
+      break;
+    }
+    case 'room': {
+      const s = snapPoint(p.x, p.y);
+      state.roomDrag = { x1: s.x, y1: s.y, x2: s.x, y2: s.y };
+      break;
+    }
+    case 'wall': {
+      const s = snapPoint(p.x, p.y);
+      state.drawing = { x1: s.x, y1: s.y, x2: s.x, y2: s.y };
+      break;
+    }
+    case 'select': {
+      const ep = endpointAt(sp.x, sp.y);
+      if (ep){ state.drag = { kind: 'endpoint', ...ep, moved: false, before: snapshot() }; return; }
+      const hit = pickAt(p.x, p.y);
+      // shift-click adds/removes from the selection
+      if (hit && e.shiftKey){
+        let items = !state.selected ? []
+          : state.selected.type === 'multi' ? [...state.selected.items] : [state.selected];
+        const idx = items.findIndex(i => i.obj === hit.obj);
+        if (idx >= 0) items.splice(idx, 1); else items.push(hit);
+        if (!items.length) select(null);
+        else if (items.length === 1) select(items[0]);
+        else select({ type: 'multi', items });
+        break;
+      }
+      // clicking an item inside the current multi-selection drags the whole group
+      if (hit && state.selected && state.selected.type === 'multi' && isSel(hit.type, hit.obj)){
+        state.drag = {
+          kind: 'multi', sx: p.x, sy: p.y, moved: false, before: snapshot(),
+          orig: state.selected.items
+            .filter(i => i.type !== 'opening')
+            .map(i => ({ type: i.type, obj: i.obj, data: JSON.parse(JSON.stringify(dragState(i))) })),
+        };
+        return;
+      }
+      select(hit);
+      if (hit){
+        state.drag = {
+          kind: hit.type, obj: hit.obj, sx: p.x, sy: p.y, moved: false, before: snapshot(),
+          orig: JSON.parse(JSON.stringify(dragState(hit))),
+        };
+      } else {
+        // empty space: start a rubber-band selection box
+        state.marquee = { x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+      }
+      break;
+    }
+    case 'door': case 'window': {
+      if (state.hoverOpening){
+        const o = { ...state.hoverOpening, id: uid() };
+        mutate(() => doc.openings.push(o));
+        select({ type: 'opening', obj: o });
+      }
+      break;
+    }
+    case 'dim': {
+      const s = snapPoint(p.x, p.y);
+      if (!state.dimStart) state.dimStart = { x: s.x, y: s.y };
+      else {
+        const d = { id: uid(), x1: state.dimStart.x, y1: state.dimStart.y, x2: s.x, y2: s.y, off: 18 };
+        if (Math.hypot(d.x2 - d.x1, d.y2 - d.y1) > 1) mutate(() => doc.dims.push(d));
+        state.dimStart = null;
+      }
+      draw();
+      break;
+    }
+    case 'text': {
+      const txt = prompt('Label text:');
+      if (txt && txt.trim()){
+        const s = snapPoint(p.x, p.y);
+        const t = { id: uid(), x: s.x, y: s.y, text: txt.trim(), size: 8 };
+        mutate(() => doc.texts.push(t));
+      }
+      break;
+    }
+    case 'eraser': {
+      const hit = pickAt(p.x, p.y);
+      if (hit) mutate(() => removeObject(hit));
+      break;
+    }
+  }
+});
+function dragState(hit){
+  const { type, obj } = hit;
+  if (type === 'wall') return { x1: obj.x1, y1: obj.y1, x2: obj.x2, y2: obj.y2 };
+  if (type === 'opening') return { pos: obj.pos };
+  if (type === 'room') return { pts: obj.pts };
+  if (type === 'dim') return { x1: obj.x1, y1: obj.y1, x2: obj.x2, y2: obj.y2 };
+  if (type === 'text') return { x: obj.x, y: obj.y };
+  if (type === 'stair') return { x: obj.x, y: obj.y };
+  return {};
+}
+
+window.addEventListener('mousemove', e => {
+  if (state.view === '3d'){
+    if (!state.camDrag) return;
+    const d = state.camDrag;
+    const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+    if (d.mode === 'orbit'){
+      state.cam.yaw = d.yaw - dx * 0.008;
+      state.cam.pitch = Math.max(0.12, Math.min(1.45, d.pitch + dy * 0.006));
+    } else {
+      const sc = state.cam.dist / 600;
+      const cy = Math.cos(state.cam.yaw), sy = Math.sin(state.cam.yaw);
+      state.cam.tx = d.tx - (dx * cy) * sc + (dy * -sy) * sc;
+      state.cam.ty = d.ty + (dx * sy) * sc + (dy * -cy) * sc;
+    }
+    draw();
+    return;
+  }
+
+  if (state.view === 'elev'){
+    if (state.panning){
+      state.elev.ox = state.panning.ox + (e.clientX - state.panning.sx);
+      state.elev.oy = state.panning.oy + (e.clientY - state.panning.sy);
+      draw();
+    }
+    return;
+  }
+
+  const sp = evtScreen(e);
+  const p = s2w(sp.x, sp.y);
+  state.cursor = p;
+
+  if (state.panning){
+    state.origin.x = state.panning.ox + (e.clientX - state.panning.sx);
+    state.origin.y = state.panning.oy + (e.clientY - state.panning.sy);
+    draw();
+    return;
+  }
+  if (state.view === 'framing'){ updateHud(); return; }
+  const onRoof = activeLevel().kind === 'roof';
+  if (state.marquee){
+    state.marquee.x2 = p.x; state.marquee.y2 = p.y;
+    draw();
+    return;
+  }
+  if (state.roomDrag){
+    let s = snapPoint(p.x, p.y);
+    state.roomDrag.x2 = s.x; state.roomDrag.y2 = s.y;
+    state.cursor = s;
+    draw();
+    return;
+  }
+  if (state.drawing){
+    let s = snapPoint(p.x, p.y);
+    let ex = s.x, ey = s.y;
+    if (e.shiftKey){
+      const o = applyOrtho(state.drawing.x1, state.drawing.y1, ex, ey);
+      ex = o.x; ey = o.y;
+    }
+    state.drawing.x2 = ex; state.drawing.y2 = ey;
+    state.cursor = { x: ex, y: ey };
+    draw();
+    return;
+  }
+  if (state.drag){ handleDrag(p); return; }
+
+  if (state.tool === 'stairs' && !onRoof){
+    const s = state.snapGrid
+      ? { x: Math.round(p.x / state.grid) * state.grid, y: Math.round(p.y / state.grid) * state.grid }
+      : p;
+    const prev = state.stairGhost;
+    state.stairGhost = prev
+      ? { ...prev, x: s.x, y: s.y }
+      : { ...newStair('straight'), id: '_ghost', x: s.x, y: s.y };
+    draw();
+    return;
+  }
+  if ((state.tool === 'door' || state.tool === 'window') && !onRoof){
+    const w = wallAt(p.x, p.y);
+    if (w){
+      const width = state.tool === 'door' ? state.doorW : state.winW;
+      if (lengthOf(w) >= width + 2){
+        const o = { id: '_ghost', wallId: w.id, type: state.tool,
+          pos: Math.round(projectT(w, p)), width, swing: 1, hinge: 1, winH: 48 };
+        clampOpening(o, w);
+        state.hoverOpening = o;
+      } else state.hoverOpening = null;
+    } else state.hoverOpening = null;
+    draw();
+    return;
+  }
+  if (state.dimStart){ state.cursor = snapPoint(p.x, p.y); draw(); return; }
+
+  if (labelAt(sp.x, sp.y)){
+    canvas.style.cursor = 'text';
+    updateHud();
+    return;
+  }
+  if (state.tool === 'select'){
+    const ep = endpointAt(sp.x, sp.y);
+    canvas.style.cursor = ep ? 'crosshair' : (pickAt(p.x, p.y) ? 'move' : 'default');
+  } else if (state.tool === 'eraser'){
+    canvas.style.cursor = pickAt(p.x, p.y) ? 'pointer' : 'default';
+  } else {
+    canvas.style.cursor = state.spaceDown ? 'grab' : 'crosshair';
+  }
+  updateHud();
+});
+
+function handleDrag(p){
+  const d = state.drag;
+  const dx = p.x - d.sx, dy = p.y - d.sy;
+  const snapDelta = (px, py) => {
+    if (!state.snapGrid) return { dx, dy };
+    const g = state.grid;
+    return { dx: Math.round((px + dx) / g) * g - px, dy: Math.round((py + dy) / g) * g - py };
+  };
+  if (d.kind === 'endpoint'){
+    let s = snapPoint(p.x, p.y);
+    let ex = s.x, ey = s.y;
+    const w = d.wall;
+    if (state.shiftDown){
+      const o = applyOrtho(w['x' + (d.end === 1 ? 2 : 1)], w['y' + (d.end === 1 ? 2 : 1)], ex, ey);
+      ex = o.x; ey = o.y;
+    }
+    w['x' + d.end] = ex; w['y' + d.end] = ey;
+  } else if (d.kind === 'wall'){
+    const sd = snapDelta(d.orig.x1, d.orig.y1);
+    d.obj.x1 = d.orig.x1 + sd.dx; d.obj.y1 = d.orig.y1 + sd.dy;
+    d.obj.x2 = d.orig.x2 + sd.dx; d.obj.y2 = d.orig.y2 + sd.dy;
+  } else if (d.kind === 'opening'){
+    const w = doc.walls.find(x => x.id === d.obj.wallId);
+    if (w){ d.obj.pos = Math.round(projectT(w, p)); clampOpening(d.obj, w); }
+  } else if (d.kind === 'room'){
+    const sd = snapDelta(d.orig.pts[0].x, d.orig.pts[0].y);
+    d.obj.pts = d.orig.pts.map(pt => ({ x: pt.x + sd.dx, y: pt.y + sd.dy }));
+  } else if (d.kind === 'dim'){
+    const sd = snapDelta(d.orig.x1, d.orig.y1);
+    d.obj.x1 = d.orig.x1 + sd.dx; d.obj.y1 = d.orig.y1 + sd.dy;
+    d.obj.x2 = d.orig.x2 + sd.dx; d.obj.y2 = d.orig.y2 + sd.dy;
+  } else if (d.kind === 'text' || d.kind === 'stair'){
+    const sd = snapDelta(d.orig.x, d.orig.y);
+    d.obj.x = d.orig.x + sd.dx; d.obj.y = d.orig.y + sd.dy;
+  } else if (d.kind === 'multi'){
+    let ddx = dx, ddy = dy;
+    if (state.snapGrid){
+      const g = state.grid;
+      ddx = Math.round(dx / g) * g;
+      ddy = Math.round(dy / g) * g;
+    }
+    for (const it of d.orig){
+      const o = it.obj, s = it.data;
+      if (it.type === 'wall' || it.type === 'dim'){
+        o.x1 = s.x1 + ddx; o.y1 = s.y1 + ddy;
+        o.x2 = s.x2 + ddx; o.y2 = s.y2 + ddy;
+      } else if (it.type === 'room'){
+        o.pts = s.pts.map(pt => ({ x: pt.x + ddx, y: pt.y + ddy }));
+      } else if (it.type === 'stair' || it.type === 'text'){
+        o.x = s.x + ddx; o.y = s.y + ddy;
+      }
+    }
+  }
+  d.moved = true;
+  renderProps(); draw();
+}
+
+window.addEventListener('mouseup', e => {
+  if (state.view === '3d'){
+    if (state.camDrag){ state.camDrag = null; canvas.style.cursor = 'grab'; }
+    return;
+  }
+  if (state.panning){
+    state.panning = null;
+    if (state.view === 'framing' || state.view === 'elev') canvas.style.cursor = 'grab';
+    return;
+  }
+  if (state.marquee){
+    const m = state.marquee;
+    state.marquee = null;
+    const x0 = Math.min(m.x1, m.x2), x1 = Math.max(m.x1, m.x2);
+    const y0 = Math.min(m.y1, m.y2), y1 = Math.max(m.y1, m.y2);
+    if (x1 - x0 > 2 || y1 - y0 > 2){
+      const items = itemsInRect(x0, y0, x1, y1);
+      if (items.length > 1) select({ type: 'multi', items });
+      else if (items.length === 1) select(items[0]);
+      else select(null);
+    }
+    draw();
+    return;
+  }
+  if (state.roomDrag){
+    const r = state.roomDrag;
+    const x1 = Math.min(r.x1, r.x2), x2 = Math.max(r.x1, r.x2);
+    const y1 = Math.min(r.y1, r.y2), y2 = Math.max(r.y1, r.y2);
+    if (x2 - x1 >= 24 && y2 - y1 >= 24){
+      const lvl = activeLevel();
+      const below = lvl.kind === 'foundation' || lvl.kind === 'basement';
+      const room = {
+        id: uid(), name: 'Room ' + (doc.rooms.length + 1), floor: below ? 'concrete' : 'wood',
+        pts: [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }],
+      };
+      const mkWall = (ax, ay, bx, by) =>
+        ({ id: uid(), x1: ax, y1: ay, x2: bx, y2: by, stud: state.stud, height: lvl.height });
+      mutate(() => {
+        doc.rooms.push(room);
+        doc.walls.push(
+          mkWall(x1, y1, x2, y1), mkWall(x2, y1, x2, y2),
+          mkWall(x2, y2, x1, y2), mkWall(x1, y2, x1, y1),
+        );
+      });
+      select({ type: 'room', obj: room });
+    }
+    state.roomDrag = null;
+    draw();
+  }
+  if (state.drawing){
+    const w = state.drawing;
+    if (lengthOf(w) >= 1){
+      const wall = { id: uid(), x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2,
+                     stud: state.stud, height: activeLevel().height };
+      mutate(() => doc.walls.push(wall));
+    }
+    state.drawing = null;
+    draw();
+  }
+  if (state.drag){
+    if (state.drag.moved){
+      hist.push(state.drag.before);
+      if (hist.length > 100) hist.shift();
+      redoStack.length = 0;
+      persistHist();
+      updateUndoButtons();
+      autosave();
+    }
+    state.drag = null;
+  }
+});
+
+/* ---- inline measurement editor (double-click any dimension) ---- */
+let dimEditor = null;
+function closeDimEditor(){
+  if (dimEditor){ const el = dimEditor; dimEditor = null; el.remove(); }
+}
+function openDimEditor(hit){
+  closeDimEditor();
+  state.drawing = null; state.roomDrag = null; state.dimStart = null;
+  const meta = hit.meta;
+  const current = {
+    wall:    () => fmtFI(lengthOf(meta.obj)),
+    opening: () => fmtFI(meta.obj.width),
+    dim:     () => fmtFI(Math.hypot(meta.obj.x2 - meta.obj.x1, meta.obj.y2 - meta.obj.y1)),
+    stairW:  () => fmtFI(meta.obj.width),
+  }[meta.kind]();
+  const inp = document.createElement('input');
+  inp.type = 'text';
+  inp.value = current;
+  inp.style.cssText = 'position:absolute;z-index:9;width:96px;padding:5px 8px;'
+    + 'left:' + hit.cx + 'px;top:' + hit.cy + 'px;transform:translate(-50%,-50%);'
+    + 'border:1.5px solid var(--accent);border-radius:8px;background:#fff;'
+    + 'font:600 12.5px "Segoe UI",system-ui;text-align:center;color:var(--ink);'
+    + 'box-shadow:var(--shadow);outline:none;';
+  const commit = () => {
+    if (!dimEditor) return;
+    const v = parseLen(dimEditor.value);
+    closeDimEditor();
+    if (v == null || v <= 0) return;
+    applyDimEdit(meta, v);
+  };
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') commit();
+    else if (e.key === 'Escape') closeDimEditor();
+    e.stopPropagation();
+  });
+  inp.addEventListener('blur', commit);
+  stage.appendChild(inp);
+  dimEditor = inp;
+  inp.focus();
+  inp.select();
+}
+function applyDimEdit(meta, v){
+  const o = meta.obj;
+  mutate(() => {
+    if (meta.kind === 'wall'){
+      const len = Math.max(1, v);
+      const u = wallVec(o);
+      o.x2 = o.x1 + u.ux * len;
+      o.y2 = o.y1 + u.uy * len;
+    } else if (meta.kind === 'opening'){
+      const w = doc.walls.find(x => x.id === o.wallId);
+      const maxW = w ? lengthOf(w) - 2 : v;
+      o.width = Math.max(12, Math.min(v, maxW));
+      if (w) clampOpening(o, w);
+    } else if (meta.kind === 'dim'){
+      const len = Math.max(1, v);
+      const dx = o.x2 - o.x1, dy = o.y2 - o.y1;
+      const l = Math.hypot(dx, dy) || 1;
+      o.x2 = o.x1 + dx / l * len;
+      o.y2 = o.y1 + dy / l * len;
+    } else if (meta.kind === 'stairW') o.width = Math.max(24, v);
+  });
+  if (state.selected) renderProps();
+}
+
+canvas.addEventListener('dblclick', e => {
+  if (state.view === '3d') return;
+  if (state.view === 'elev'){
+    // double-click a pane to blow it up; again to go back to all four
+    if (state.elev.dir !== 'all') state.elev.dir = 'all';
+    else {
+      const sp = evtScreen(e);
+      const col = sp.x < stage.clientWidth / 2 ? 0 : 1;
+      const row = sp.y < stage.clientHeight / 2 ? 0 : 1;
+      state.elev.dir = ELEV_DIRS[row * 2 + col].id;
+    }
+    state.elev.ox = 0; state.elev.oy = 0; state.elev.zoom = 1;
+    renderElevBar(); draw();
+    return;
+  }
+  const sp = evtScreen(e);
+  const hit = labelAt(sp.x, sp.y);
+  if (hit){ openDimEditor(hit); return; }
+  if (state.tool !== 'select') return;
+  const sel = state.selected;
+  if (sel && sel.type === 'text'){
+    const t = prompt('Edit text:', sel.obj.text);
+    if (t !== null && t.trim()) mutateSel(o => o.text = t.trim());
+  } else if (sel && sel.type === 'room'){
+    const n = prompt('Room name:', sel.obj.name);
+    if (n !== null && n.trim()) mutateSel(o => o.name = n.trim());
+  }
+});
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (state.view === '3d'){
+    state.cam.dist = Math.max(60, Math.min(6000, state.cam.dist * (e.deltaY > 0 ? 1.1 : 1 / 1.1)));
+    draw();
+    return;
+  }
+  if (state.view === 'elev'){
+    state.elev.zoom = Math.max(0.25, Math.min(8, state.elev.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+    draw();
+    return;
+  }
+  const sp = evtScreen(e);
+  const before = s2w(sp.x, sp.y);
+  state.zoom = Math.max(0.1, Math.min(10, state.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+  const after = s2w(sp.x, sp.y);
+  const s = pxPerInch();
+  state.origin.x += (after.x - before.x) * s;
+  state.origin.y += (after.y - before.y) * s;
+  draw();
+}, { passive: false });
+
+/* ---------------- Selection / properties ---------------- */
+function select(sel){
+  state.selected = sel;
+  const panel = $('props');
+  if (!sel){ panel.classList.remove('show'); draw(); return; }
+  panel.classList.add('show');
+  renderProps();
+  draw();
+}
+function mutateSel(fn){
+  if (!state.selected) return;
+  mutate(() => fn(state.selected.obj));
+  renderProps();
+}
+function propLine(k, v){ return '<div class="prop-line"><span>' + k + '</span><b>' + v + '</b></div>'; }
+function optionsHtml(items, cur){
+  return items.map(i => '<option value="' + i.id + '"' + (i.id === cur ? ' selected' : '') + '>' + i.label + '</option>').join('');
+}
+function escAttr(s){ return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+function renderProps(){
+  const sel = state.selected;
+  if (!sel) return;
+  const { type, obj } = sel;
+  let html = '';
+  if (type === 'multi'){
+    $('propsTitle').textContent = sel.items.length + ' items selected';
+    const counts = {};
+    const names = { wall: 'Walls', room: 'Rooms', stair: 'Stairs', dim: 'Dimensions', text: 'Labels', opening: 'Openings' };
+    sel.items.forEach(i => counts[i.type] = (counts[i.type] || 0) + 1);
+    for (const [k, v] of Object.entries(counts)) html += propLine(names[k] || k, v);
+    html += '<p class="hint" style="margin-top:6px">Drag any selected item to move the group. Shift-click adds/removes.</p>';
+  } else if (type === 'wall'){
+    $('propsTitle').textContent = 'Wall';
+    html += propLine('Length', fmtFI(lengthOf(obj)));
+    html += '<label class="field">Exact length</label><input type="text" id="ppLen" placeholder="12\' 6&quot;">';
+    html += '<label class="field">Stud</label><select id="ppStud">' + optionsHtml(STUDS, obj.stud) + '</select>';
+    html += '<label class="field">Height</label><select id="ppHeight">' + optionsHtml(HEIGHTS, obj.height) + '</select>';
+  } else if (type === 'opening'){
+    $('propsTitle').textContent = obj.type === 'door' ? 'Door' : 'Window';
+    const widths = obj.type === 'door' ? DOOR_WIDTHS : WIN_WIDTHS;
+    html += '<label class="field">Width</label><select id="ppOW">' + optionsHtml(widths, String(obj.width)) + '</select>';
+    if (obj.type === 'door'){
+      html += '<div class="row" style="margin-top:8px">'
+        + '<button class="btn" id="ppSwing">Swing</button>'
+        + '<button class="btn" id="ppHinge">Hinge</button></div>';
+    } else {
+      html += '<label class="field">Window height</label><select id="ppWH">' + optionsHtml(WIN_HEIGHTS, String(obj.winH || 48)) + '</select>';
+    }
+  } else if (type === 'room'){
+    $('propsTitle').textContent = 'Room';
+    html += propLine('Area', (polyArea(obj.pts) / 144).toFixed(1) + ' ft²');
+    html += '<label class="field">Name</label><input type="text" id="ppName" value="' + escAttr(obj.name) + '">';
+    html += '<label class="field">Floor</label><select id="ppFloor">' + optionsHtml(FLOORS, obj.floor) + '</select>';
+  } else if (type === 'stair'){
+    const L = stairLayout(obj);
+    $('propsTitle').textContent = 'Staircase';
+    html += propLine('Steps', L.n + ' @ ' + L.riser.toFixed(2) + '" rise');
+    html += propLine('Footprint', fmtFI(L.w) + ' × ' + fmtFI(L.d));
+    html += '<label class="field">Type</label><select id="ppSKind">' + optionsHtml(STAIR_KINDS, obj.kind) + '</select>';
+    html += '<div class="row"><div><label class="field">Width (in)</label><input type="number" id="ppSW" value="' + obj.width + '" step="2"></div>'
+      + '<div><label class="field">Tread (in)</label><input type="number" id="ppST" value="' + obj.tread + '" step="0.5"></div></div>';
+    html += '<label class="field">Total rise (floor to floor)</label><input type="text" id="ppSRise" value="' + fmtFI(obj.rise) + '">';
+    if (obj.kind !== 'straight'){
+      html += '<label class="field">Steps before turn</label><input type="number" id="ppSSplit" value="'
+        + Math.max(1, Math.min(obj.split || Math.floor(L.n / 2), L.n - 2)) + '" min="1" max="' + (L.n - 2) + '">';
+      html += '<button class="btn" id="ppSTurn" style="margin-top:8px">Turn: ' + (obj.turn === 'left' ? 'left ↰' : 'right ↱') + '</button>';
+    }
+    html += '<button class="btn" id="ppR90" style="margin-top:6px">Rotate 90° (R)</button>';
+  } else if (type === 'dim'){
+    $('propsTitle').textContent = 'Dimension';
+    html += propLine('Reads', fmtFI(Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1)));
+    html += '<label class="field">Offset (in)</label><input type="number" id="ppOff" value="' + obj.off + '" step="6">';
+  } else if (type === 'text'){
+    $('propsTitle').textContent = 'Text';
+    html += '<label class="field">Text</label><input type="text" id="ppText" value="' + escAttr(obj.text) + '">';
+    html += '<label class="field">Size (in)</label><input type="number" id="ppSize" value="' + obj.size + '" min="2" step="2">';
+  }
+  html += '<button class="btn danger" id="ppDelete" style="margin-top:10px">Delete</button>';
+  $('propsBody').innerHTML = html;
+
+  const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+  on('ppDelete', 'click', deleteSelected);
+  on('ppLen', 'change', e => {
+    const inches = parseLen(e.target.value);
+    if (inches && inches > 1) mutateSel(w => {
+      const v = wallVec(w);
+      w.x2 = w.x1 + v.ux * inches; w.y2 = w.y1 + v.uy * inches;
+    });
+  });
+  on('ppStud', 'change', e => mutateSel(o => o.stud = e.target.value));
+  on('ppHeight', 'change', e => mutateSel(o => o.height = e.target.value));
+  on('ppOW', 'change', e => mutateSel(o => {
+    o.width = +e.target.value;
+    const w = doc.walls.find(x => x.id === o.wallId);
+    if (w) clampOpening(o, w);
+  }));
+  on('ppWH', 'change', e => mutateSel(o => o.winH = +e.target.value));
+  on('ppSwing', 'click', () => mutateSel(o => o.swing = o.swing === -1 ? 1 : -1));
+  on('ppHinge', 'click', () => mutateSel(o => o.hinge = o.hinge === -1 ? 1 : -1));
+  on('ppName', 'change', e => mutateSel(r => r.name = e.target.value || 'Room'));
+  on('ppFloor', 'change', e => mutateSel(r => r.floor = e.target.value));
+  on('ppSKind', 'change', e => mutateSel(st => st.kind = e.target.value));
+  on('ppSW', 'change', e => mutateSel(st => st.width = Math.max(24, +e.target.value || st.width)));
+  on('ppST', 'change', e => mutateSel(st => st.tread = Math.max(8, +e.target.value || st.tread)));
+  on('ppSRise', 'change', e => {
+    const v = parseLen(e.target.value);
+    if (v && v >= 24) mutateSel(st => st.rise = v);
+  });
+  on('ppSSplit', 'change', e => mutateSel(st => st.split = Math.max(1, +e.target.value || st.split)));
+  on('ppSTurn', 'click', () => mutateSel(st => st.turn = st.turn === 'left' ? 'right' : 'left'));
+  on('ppR90', 'click', () => mutateSel(st => st.rot = (st.rot + 90) % 360));
+  on('ppOff', 'change', e => mutateSel(d => d.off = +e.target.value || 18));
+  on('ppText', 'change', e => mutateSel(t => t.text = e.target.value || 'Label'));
+  on('ppSize', 'change', e => mutateSel(t => t.size = Math.max(2, +e.target.value || 8)));
+}
+function deleteSelected(){
+  if (!state.selected) return;
+  mutate(() => removeObject(state.selected));
+  select(null);
+}
+function removeObject(sel){
+  const { type, obj } = sel;
+  if (type === 'multi'){ sel.items.forEach(i => removeObject(i)); return; }
+  if (type === 'wall'){
+    doc.walls = doc.walls.filter(w => w !== obj);
+    doc.openings = doc.openings.filter(o => o.wallId !== obj.id);
+  }
+  else if (type === 'opening') doc.openings = doc.openings.filter(o => o !== obj);
+  else if (type === 'room') doc.rooms = doc.rooms.filter(r => r !== obj);
+  else if (type === 'stair') doc.stairs = doc.stairs.filter(s => s !== obj);
+  else if (type === 'dim') doc.dims = doc.dims.filter(d => d !== obj);
+  else if (type === 'text') doc.texts = doc.texts.filter(t => t !== obj);
+}
+
+/* ---------------- Toolbar / sidebar ---------------- */
+const TOOL_INFO = {
+  select: ['Select', 'click to select · drag to move · endpoints reshape walls'],
+  room:   ['Room', 'drag a rectangle to create a room'],
+  wall:   ['Wall', 'drag to draw · hold Shift for straight'],
+  door:   ['Door', 'click on a wall to place'],
+  window: ['Window', 'click on a wall to place'],
+  stairs: ['Stairs', 'click to place · R rotates · edit type in the side panel'],
+  dim:    ['Dimension', 'click start, then end'],
+  text:   ['Text', 'click to place a label'],
+  eraser: ['Eraser', 'click anything to delete'],
+};
+document.querySelectorAll('.card[data-tool]').forEach(t =>
+  t.addEventListener('click', () => setTool(t.dataset.tool)));
+function setTool(tool){
+  if (activeLevel().kind === 'roof' && ROOF_BLOCKED.includes(tool)) tool = 'select';
+  state.tool = tool;
+  state.stairGhost = null;
+  state.drawing = null; state.roomDrag = null; state.dimStart = null; state.hoverOpening = null;
+  document.querySelectorAll('.card[data-tool]').forEach(t =>
+    t.classList.toggle('active', t.dataset.tool === tool));
+  if (tool !== 'select') select(null);
+  const info = TOOL_INFO[tool];
+  $('ttName').textContent = info[0];
+  $('ttHint').textContent = info[1];
+  canvas.style.cursor = (tool === 'select' || tool === 'eraser') ? 'default' : 'crosshair';
+  if (state.view !== '2d') enter2d(); else draw();
+}
+
+/* ==================================================================
+   LEVELS
+   ================================================================== */
+function setActiveLevel(i){
+  if (i < 0 || i >= doc.levels.length || i === doc.active) return;
+  doc.active = i;
+  select(null);
+  state.stairGhost = null; state.hoverOpening = null;
+  if (activeLevel().kind === 'roof' && ROOF_BLOCKED.includes(state.tool)) setTool('select');
+  state.height = activeLevel().height;
+  autosave(); renderLevels(); syncSettingsUi(); draw();
+  if (state.view === 'framing') renderMatList();
+}
+// levels stack bottom-to-top; each kind has a home in the stack
+function insertIndexFor(kind){
+  if (kind === 'foundation') return 0;
+  if (kind === 'basement'){
+    let i = 0;
+    while (i < doc.levels.length && doc.levels[i].kind === 'foundation') i++;
+    return i;
+  }
+  // stories and the roof go above every non-roof level
+  let i = doc.levels.length;
+  while (i > 0 && doc.levels[i - 1].kind === 'roof') i--;
+  return i;
+}
+function renumberLevels(){
+  let story = 0, bsmt = 0;
+  for (const l of doc.levels){
+    if (l.renamed) continue;
+    if (l.kind === 'floor') l.name = 'Level ' + (++story);
+    else if (l.kind === 'basement') l.name = ++bsmt > 1 ? 'Basement ' + bsmt : 'Basement';
+    else if (l.kind === 'foundation') l.name = 'Foundation';
+    else if (l.kind === 'roof') l.name = 'Roof';
+  }
+}
+function addLevel(kind){
+  if ((kind === 'roof' || kind === 'foundation') && doc.levels.some(l => l.kind === kind)){
+    setActiveLevel(doc.levels.findIndex(l => l.kind === kind));
+    return;
+  }
+  const at = insertIndexFor(kind);
+  mutateLevels(() => {
+    doc.levels.splice(at, 0, newLevel(kind, LEVEL_KINDS[kind].label));
+    renumberLevels();
+    doc.active = at;
+  });
+  state.height = activeLevel().height;
+  if (activeLevel().kind === 'roof' && ROOF_BLOCKED.includes(state.tool)) setTool('select');
+  select(null); syncSettingsUi(); draw();
+}
+/* Copy a level's geometry into a new level of the same kind directly above it.
+   Same-kind-in-place keeps the stack ordering valid for every kind. */
+function duplicateLevel(i){
+  const src = doc.levels[i];
+  if (src.kind === 'roof') return;
+  const at = i + 1;
+  mutateLevels(() => {
+    const copy = JSON.parse(JSON.stringify(src));
+    copy.id = uid();
+    delete copy.renamed;
+    // fresh ids, and openings must follow their wall's new id
+    const remap = {};
+    for (const k of LEVEL_ARRAYS)
+      for (const o of copy[k]){ const old = o.id; o.id = uid(); remap[old] = o.id; }
+    for (const o of copy.openings) o.wallId = remap[o.wallId] || o.wallId;
+    doc.levels.splice(at, 0, copy);
+    renumberLevels();
+    doc.active = at;
+  });
+  state.height = activeLevel().height;
+  select(null); syncSettingsUi(); draw();
+}
+function deleteLevel(i){
+  const l = doc.levels[i];
+  const hasGeom = LEVEL_ARRAYS.some(k => l[k].length);
+  if (hasGeom && !confirm('Delete "' + l.name + '" and everything on it?')) return;
+  mutateLevels(() => {
+    doc.levels.splice(i, 1);
+    if (!doc.levels.length) doc.levels.push(newLevel('floor', 'Level 1'));
+    renumberLevels();
+    doc.active = Math.max(0, Math.min(doc.active > i ? doc.active - 1 : doc.active, doc.levels.length - 1));
+  });
+  state.height = activeLevel().height;
+  select(null); syncSettingsUi(); draw();
+}
+
+function renderLevels(){
+  const bases = levelBases();
+  const grade = gradeZ();
+  const rows = doc.levels.map((l, i) => ({ l, i })).reverse(); // top of the stack first
+  $('levelList').innerHTML = rows.map(({ l, i }) => {
+    const sub = l.kind === 'roof'
+      ? roofTypeOf(l.roof.type).label + (l.roof.type === 'flat' ? '' : ' · ' + l.roof.pitch + ':12')
+      : LEVEL_KINDS[l.kind].label + ' · ' + heightOf(l.height).label + ' · ' + fmtElev(bases[i], grade);
+    return '<div class="lvl' + (i === doc.active ? ' active' : '') + (l.visible ? '' : ' off') + '" data-i="' + i + '">'
+      + '<div class="nm"><b>' + escAttr(l.name) + '</b><span>' + sub + '</span></div>'
+      + '<button class="mini vis" data-i="' + i + '" title="Show / hide">' + (l.visible ? '👁' : '·') + '</button>'
+      + (l.kind === 'roof' ? '' : '<button class="mini dup" data-i="' + i + '" title="Duplicate this level above it">⧉</button>')
+      + '<button class="mini del" data-i="' + i + '" title="Delete level">✕</button>'
+      + '</div>';
+  }).join('');
+
+  const list = $('levelList');
+  list.querySelectorAll('.lvl').forEach(el => el.addEventListener('click', e => {
+    if (e.target.closest('.mini')) return;
+    setActiveLevel(+el.dataset.i);
+  }));
+  list.querySelectorAll('.lvl .nm').forEach(el => el.addEventListener('dblclick', e => {
+    const i = +e.target.closest('.lvl').dataset.i;
+    const n = prompt('Level name:', doc.levels[i].name);
+    if (n !== null && n.trim()) mutateLevels(() => {
+      doc.levels[i].name = n.trim();
+      doc.levels[i].renamed = true;
+    });
+  }));
+  list.querySelectorAll('.vis').forEach(b => b.addEventListener('click', () => {
+    mutateLevels(() => { const l = doc.levels[+b.dataset.i]; l.visible = !l.visible; });
+  }));
+  list.querySelectorAll('.dup').forEach(b => b.addEventListener('click', () => duplicateLevel(+b.dataset.i)));
+  list.querySelectorAll('.del').forEach(b => b.addEventListener('click', () => deleteLevel(+b.dataset.i)));
+
+  renderRoofProps();
+}
+
+function renderRoofProps(){
+  const el = $('roofProps');
+  const l = activeLevel();
+  if (l.kind !== 'roof'){ el.innerHTML = ''; return; }
+  const R = l.roof;
+  el.innerHTML =
+    '<label class="field">Roof type</label><select id="rfType">' + optionsHtml(ROOF_TYPES, R.type) + '</select>'
+    + '<div class="row">'
+    + '<div><label class="field">Pitch</label><select id="rfPitch"' + (R.type === 'flat' ? ' disabled' : '') + '>'
+      + optionsHtml(PITCHES, String(R.pitch)) + '</select></div>'
+    + '<div><label class="field">Overhang</label><select id="rfOver">' + optionsHtml(OVERHANGS, String(R.overhang)) + '</select></div>'
+    + '</div>'
+    + '<label class="field">Ridge</label><select id="rfRidge"' + (R.type === 'flat' ? ' disabled' : '') + '>'
+      + optionsHtml(ROOF_RIDGE, R.ridge) + '</select>'
+    + '<p class="hint">Shaped from the walls of the level below. Check it in <b>Elevations</b> and <b>3D</b>.</p>';
+  $('rfType').addEventListener('change', e => mutateLevels(() => activeLevel().roof.type = e.target.value));
+  $('rfPitch').addEventListener('change', e => mutateLevels(() => activeLevel().roof.pitch = +e.target.value));
+  $('rfOver').addEventListener('change', e => mutateLevels(() => activeLevel().roof.overhang = +e.target.value));
+  $('rfRidge').addEventListener('change', e => mutateLevels(() => activeLevel().roof.ridge = e.target.value));
+}
+
+$('addStory').addEventListener('click', () => addLevel('floor'));
+$('addRoof').addEventListener('click', () => addLevel('roof'));
+$('addBasement').addEventListener('click', () => addLevel('basement'));
+$('addFoundation').addEventListener('click', () => addLevel('foundation'));
+$('showUnder').addEventListener('change', e => { state.showUnder = e.target.checked; draw(); });
+$('xray').addEventListener('change', e => { state.xray = e.target.checked; if (state.view === '3d') draw(); });
+
+/* ---------------- Settings inputs ---------------- */
+function fillSelect(el, items, cur){ el.innerHTML = optionsHtml(items, cur); }
+fillSelect($('studSize'), STUDS, state.stud);
+fillSelect($('wallHeight'), HEIGHTS, state.height);
+fillSelect($('doorWidth'), DOOR_WIDTHS, String(state.doorW));
+fillSelect($('winWidth'), WIN_WIDTHS, String(state.winW));
+fillSelect($('scale'), SCALES, state.scale);
+fillSelect($('gridSize'), GRIDS, String(state.grid));
+fillSelect($('joistSize'), [{ id: 'auto', label: 'Auto — span chart' }].concat(JOIST_SIZES), state.joist);
+fillSelect($('joistOC'), JOIST_OCS, String(state.joistOC));
+
+$('joistSize').addEventListener('change', e => {
+  state.joist = e.target.value;
+  autosave();
+  if (state.view === 'framing'){ renderMatList(); draw(); }
+});
+$('joistOC').addEventListener('change', e => {
+  state.joistOC = +e.target.value;
+  autosave();
+  if (state.view === 'framing'){ renderMatList(); draw(); }
+});
+$('studSize').addEventListener('change', e => state.stud = e.target.value);
+// wall height belongs to the level — it sets the floor-to-floor stack
+$('wallHeight').addEventListener('change', e => {
+  state.height = e.target.value;
+  mutateLevels(() => {
+    const l = activeLevel();
+    l.height = state.height;
+    for (const w of l.walls) w.height = state.height;
+  });
+});
+$('doorWidth').addEventListener('change', e => state.doorW = +e.target.value);
+$('winWidth').addEventListener('change', e => state.winW = +e.target.value);
+$('scale').addEventListener('change', e => { state.scale = e.target.value; autosave(); draw(); });
+$('gridSize').addEventListener('change', e => { state.grid = +e.target.value; autosave(); draw(); });
+$('snapGrid').addEventListener('change', e => state.snapGrid = e.target.checked);
+$('snapEnds').addEventListener('change', e => state.snapEnds = e.target.checked);
+$('projName').addEventListener('change', e => { doc.name = e.target.value; autosave(); });
+$('btnUndo').addEventListener('click', undo);
+$('btnRedo').addEventListener('click', redo);
+
+function elevZoomBy(f){ state.elev.zoom = Math.max(0.25, Math.min(8, state.elev.zoom * f)); draw(); }
+$('zIn').addEventListener('click', () => state.view === '3d'
+  ? (state.cam.dist = Math.max(60, state.cam.dist / 1.2), draw())
+  : state.view === 'elev' ? elevZoomBy(1.2) : zoomBy(1.2));
+$('zOut').addEventListener('click', () => state.view === '3d'
+  ? (state.cam.dist = Math.min(6000, state.cam.dist * 1.2), draw())
+  : state.view === 'elev' ? elevZoomBy(1 / 1.2) : zoomBy(1 / 1.2));
+$('zFit').addEventListener('click', () => {
+  if (state.view === '3d') return enter3d();
+  if (state.view === 'elev'){ state.elev.zoom = 1; state.elev.ox = 0; state.elev.oy = 0; return draw(); }
+  fitToContent();
+});
+function zoomBy(f){
+  const cx = stage.clientWidth / 2, cy = stage.clientHeight / 2;
+  const before = s2w(cx, cy);
+  state.zoom = Math.max(0.1, Math.min(10, state.zoom * f));
+  const after = s2w(cx, cy);
+  const s = pxPerInch();
+  state.origin.x += (after.x - before.x) * s;
+  state.origin.y += (after.y - before.y) * s;
+  draw();
+}
+
+function contentBounds(){
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const grow = (x, y) => {
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  };
+  for (const w of doc.walls){ grow(w.x1, w.y1); grow(w.x2, w.y2); }
+  for (const r of doc.rooms) for (const p of r.pts) grow(p.x, p.y);
+  for (const st of doc.stairs){
+    const L = stairLayout(st);
+    const rr = Math.hypot(L.w, L.d) / 2;
+    grow(st.x - rr, st.y - rr); grow(st.x + rr, st.y + rr);
+  }
+  for (const d of doc.dims){
+    grow(d.x1, d.y1); grow(d.x2, d.y2);
+    const g = dimLineGeom(d);
+    grow(g.a.x, g.a.y); grow(g.b.x, g.b.y);
+  }
+  for (const t of doc.texts) grow(t.x, t.y);
+  if (minX === Infinity) return null;
+  return { minX, minY, maxX, maxY };
+}
+function fitToContent(){
+  // an empty level (a new story, a roof) still frames against the building below
+  const b = contentBounds() || allBounds();
+  if (!b){ state.zoom = 1; state.origin = { x: 80, y: 80 }; draw(); return; }
+  const pad = 50;
+  const w = stage.clientWidth - pad * 2, h = stage.clientHeight - pad * 2;
+  const worldW = Math.max(b.maxX - b.minX, 12), worldH = Math.max(b.maxY - b.minY, 12);
+  const base = basePxPerInch();
+  state.zoom = Math.max(0.1, Math.min(10, Math.min(w / (worldW * base), h / (worldH * base))));
+  const s = pxPerInch();
+  state.origin.x = pad - b.minX * s + (w - worldW * s) / 2;
+  state.origin.y = pad - b.minY * s + (h - worldH * s) / 2;
+  draw();
+}
+
+/* ---------------- Keyboard ---------------- */
+const TOOL_KEYS = { v: 'select', w: 'wall', d: 'door', n: 'window', s: 'stairs', m: 'dim', t: 'text', e: 'eraser' };
+window.addEventListener('keydown', e => {
+  // only swallow shortcuts while actually editing text (checkboxes etc. shouldn't block them)
+  const t = e.target;
+  const editing = t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' ||
+    (t.tagName === 'INPUT' && t.type !== 'checkbox' && t.type !== 'radio' && t.type !== 'button');
+  if (editing) return;
+  if (e.ctrlKey || e.metaKey){
+    if (e.key.toLowerCase() === 'z'){ e.shiftKey ? redo() : undo(); e.preventDefault(); }
+    else if (e.key.toLowerCase() === 'y'){ redo(); e.preventDefault(); }
+    return;
+  }
+  if (e.code === 'Space'){ state.spaceDown = true; if (state.view === '2d') canvas.style.cursor = 'grab'; e.preventDefault(); return; }
+  if (e.key === 'Shift') state.shiftDown = true;
+  if (e.key === ']'){ setActiveLevel(doc.active + 1); return; }
+  if (e.key === '['){ setActiveLevel(doc.active - 1); return; }
+  const k = e.key.toLowerCase();
+  if (k === 'r'){
+    // rotate a staircase if placing/selected, else switch to room tool
+    if (state.tool === 'stairs' && state.stairGhost){
+      state.stairGhost.rot = (state.stairGhost.rot + 90) % 360; draw();
+    }
+    else if (state.selected && state.selected.type === 'stair')
+      mutateSel(st => st.rot = (st.rot + 90) % 360);
+    else setTool('room');
+    return;
+  }
+  if (TOOL_KEYS[k]) setTool(TOOL_KEYS[k]);
+  else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
+  else if (e.key === 'Escape'){
+    if (state.view === 'framing' || state.view === 'elev'){ enter2d(); return; }
+    state.drawing = null; state.roomDrag = null; state.dimStart = null;
+    state.hoverOpening = null; state.stairGhost = null; state.marquee = null;
+    select(null); draw();
+  }
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'Space'){
+    state.spaceDown = false;
+    if (state.view === '2d')
+      canvas.style.cursor = (state.tool === 'select' || state.tool === 'eraser') ? 'default' : 'crosshair';
+  }
+  if (e.key === 'Shift') state.shiftDown = false;
+});
+
+/* ---------------- HUD ---------------- */
+function updateHud(){
+  $('hCur').textContent = fmtFI(state.cursor.x) + ', ' + fmtFI(state.cursor.y);
+  let txt = '—';
+  if (state.roomDrag){
+    txt = fmtFI(Math.abs(state.roomDrag.x2 - state.roomDrag.x1)) + ' × ' + fmtFI(Math.abs(state.roomDrag.y2 - state.roomDrag.y1));
+  } else if (state.drawing){
+    txt = fmtFI(lengthOf(state.drawing));
+  } else if (state.selected && state.selected.type === 'wall'){
+    txt = fmtFI(lengthOf(state.selected.obj));
+  }
+  $('hLen').textContent = txt;
+}
+function updateScaleBar(){
+  const targetPx = 110, s = pxPerInch();
+  let feet = 100;
+  for (const f of [1, 2, 5, 10, 20, 50, 100]){ if (f * 12 * s >= targetPx){ feet = f; break; } }
+  $('sbBar').style.width = (feet * 12 * s) + 'px';
+  $('sbLbl').textContent = feet + ' ft';
+}
+const levelArea = l => l.rooms.reduce((s, r) => s + polyArea(r.pts) / 144, 0);
+function updateTotArea(){
+  // conditioned space: every level that isn't a footing or a roof
+  const live = doc.levels.filter(l => l.kind !== 'roof' && l.kind !== 'foundation');
+  const sqft = live.reduce((s, l) => s + levelArea(l), 0);
+  const n = doc.levels.length;
+  $('totArea').innerHTML = sqft > 0
+    ? 'Total: <b>' + sqft.toFixed(0) + ' ft²</b> · ' + n + ' level' + (n === 1 ? '' : 's')
+    : '';
+}
+function updatePlanInfo(){
+  const el = $('planInfo');
+  const lvl = activeLevel();
+  const line = (k, v) => '<div class="pi-line"><span>' + k + '</span><b>' + v + '</b></div>';
+  if (lvl.kind === 'roof'){
+    const g = roofGeom(doc.active);
+    let html = line('Level', lvl.name);
+    if (g){
+      html += line('Type', roofTypeOf(g.type).label);
+      if (g.type !== 'flat') html += line('Pitch', (g.pitch * 12) + ':12');
+      html += line('Overhang', fmtFI(lvl.roof.overhang));
+      html += line('Peak', fmtElev(g.z + g.h, gradeZ()));
+    } else html += line('Needs', 'walls below');
+    el.innerHTML = html;
+    el.style.display = 'block';
+    return;
+  }
+  if (!doc.walls.length && !doc.rooms.length){ el.style.display = 'none'; return; }
+  let html = line('Level', lvl.name + '  ' + fmtElev(levelBases()[doc.active], gradeZ()));
+  // overall footprint from wall extents
+  if (doc.walls.length){
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const w of doc.walls){
+      minX = Math.min(minX, w.x1, w.x2); maxX = Math.max(maxX, w.x1, w.x2);
+      minY = Math.min(minY, w.y1, w.y2); maxY = Math.max(maxY, w.y1, w.y2);
+    }
+    html += line('Footprint', fmtFI(maxX - minX) + ' × ' + fmtFI(maxY - minY));
+    const wallLf = doc.walls.reduce((s, w) => s + lengthOf(w), 0) / 12;
+    html += line('Wall run', wallLf.toFixed(0) + ' ft');
+  }
+  if (doc.rooms.length){
+    const sqft = doc.rooms.reduce((s, r) => s + polyArea(r.pts) / 144, 0);
+    html += line('Floor area', sqft.toFixed(1) + ' ft²');
+  }
+  const doors = doc.openings.filter(o => o.type === 'door').length;
+  const wins = doc.openings.filter(o => o.type === 'window').length;
+  if (doors || wins) html += line('Doors / windows', doors + ' / ' + wins);
+  if (doc.stairs.length) html += line('Staircases', doc.stairs.length);
+  html += line('Scale', scaleOf(state.scale).label);
+  el.innerHTML = html;
+  el.style.display = 'block';
+}
+
+/* ---------------- Persistence ---------------- */
+const LS_KEY = 'bluprint.v4';
+function serialize(){
+  // doc's level-array accessors are non-enumerable, so this writes {name, levels, active}
+  return JSON.stringify({
+    doc,
+    settings: { scale: state.scale, grid: state.grid, stud: state.stud,
+      doorW: state.doorW, winW: state.winW, joist: state.joist, joistOC: state.joistOC,
+      showUnder: state.showUnder, xray: state.xray },
+  });
+}
+function autosave(){ try { localStorage.setItem(LS_KEY, serialize()); } catch (_){} }
+function load(){
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw){ const d = JSON.parse(raw); applyLoaded(d.doc, d.settings); return true; }
+    for (const key of ['bluprint.v3', 'bluprint.v2']){
+      const old = localStorage.getItem(key);
+      if (!old) continue;
+      const d = JSON.parse(old);
+      applyLoaded(d.doc || {}, d.settings);
+      autosave();
+      return true;
+    }
+  } catch (_){}
+  return false;
+}
+// a pre-levels save is one floor; wrap it as Level 1
+function migrateDoc(d, settings){
+  if (d && Array.isArray(d.levels)) return d;
+  const old = d || {};
+  const l = newLevel('floor', 'Level 1');
+  l.height = (settings && settings.height) || '8';
+  l.walls = old.walls || [];
+  l.openings = old.openings || [];
+  l.rooms = (old.rooms || []).map(r => ({ ...r, floor: r.floor || 'wood' }));
+  l.stairs = old.stairs || [];
+  l.dims = old.dims || [];
+  l.texts = old.texts || [];
+  return { name: old.name || '', levels: [l], active: 0 };
+}
+function applyLoaded(newDoc, settings){
+  doc = wrapDoc(migrateDoc(newDoc, settings));
+  delete doc.furniture; // dropped feature — ignore in old saves
+  let maxN = 0;
+  const bump = id => { const m = /^id(\d+)$/.exec(id || ''); if (m) maxN = Math.max(maxN, +m[1]); };
+  for (const l of doc.levels){
+    bump(l.id);
+    for (const k of LEVEL_ARRAYS) for (const o of l[k]) bump(o.id);
+  }
+  _uid = maxN + 1;
+  for (const l of doc.levels){
+    if (!l.id) l.id = uid();
+    for (const k of LEVEL_ARRAYS) for (const o of l[k]) if (!o.id) o.id = uid();
+  }
+  if (settings){
+    if (settings.scale) state.scale = settings.scale;
+    if (settings.grid) state.grid = settings.grid;
+    if (settings.stud) state.stud = settings.stud;
+    if (settings.doorW) state.doorW = settings.doorW;
+    if (settings.winW) state.winW = settings.winW;
+    if (settings.joist) state.joist = settings.joist;
+    if (settings.joistOC) state.joistOC = settings.joistOC;
+    if (settings.showUnder !== undefined) state.showUnder = !!settings.showUnder;
+    if (settings.xray !== undefined) state.xray = !!settings.xray;
+  }
+  renderLevels();
+  syncSettingsUi();
+}
+function syncSettingsUi(){
+  state.height = activeLevel().height;
+  $('scale').value = state.scale;
+  $('gridSize').value = String(state.grid);
+  $('studSize').value = state.stud;
+  $('wallHeight').value = state.height;
+  $('doorWidth').value = String(state.doorW);
+  $('winWidth').value = String(state.winW);
+  $('joistSize').value = state.joist;
+  $('joistOC').value = String(state.joistOC);
+  $('projName').value = doc.name || '';
+  $('showUnder').checked = state.showUnder;
+  $('xray').checked = state.xray;
+}
+
+$('btnSave').addEventListener('click', () => {
+  autosave();
+  const b = $('btnSave');
+  b.textContent = 'Saved ✓'; setTimeout(() => b.textContent = 'Save', 1200);
+});
+$('btnExport').addEventListener('click', () => {
+  const blob = new Blob([serialize()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (doc.name || 'blueprint').replace(/[^\w\- ]+/g, '') + '.json';
+  a.click();
+});
+$('btnImport').addEventListener('click', () => $('fileImport').click());
+$('fileImport').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const d = JSON.parse(reader.result);
+      pushHistory();
+      applyLoaded(d.doc || d, d.settings);
+      select(null); autosave();
+      if (state.view === '3d') enter3d();
+      else if (state.view === 'elev') draw();
+      else fitToContent();
+    } catch (_){ alert('Could not read that file — is it a BluPrint .json export?'); }
+  };
+  reader.readAsText(f);
+  e.target.value = '';
+});
+
+/* ---------------- PNG export & print to scale ---------------- */
+function renderToCanvas(dpi){
+  const b = contentBounds();
+  if (!b) return null;
+  const margin = 24;
+  const minX = b.minX - margin, minY = b.minY - margin;
+  const worldW = (b.maxX - b.minX) + margin * 2;
+  const worldH = (b.maxY - b.minY) + margin * 2;
+  const ppf = scaleOf(state.scale).paperPerFoot;
+  const s = (ppf / 12) * dpi;
+  const k = dpi / 96;
+  const W = Math.max(1, Math.round(worldW * s)), H = Math.max(1, Math.round(worldH * s));
+  if (W * H > 40e6){ alert('Plan too large at this scale — pick a smaller scale and retry.'); return null; }
+  const off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  const g = off.getContext('2d');
+  const T = { s, ox: -minX * s, oy: -minY * s, k, th: TH.print };
+  g.fillStyle = TH.print.bg;
+  g.fillRect(0, 0, W, H);
+  const savedSel = state.selected;
+  state.selected = null;
+  renderScene(g, T, false);
+  state.selected = savedSel;
+  return { canvas: off, paperW: worldW * ppf / 12, paperH: worldH * ppf / 12 };
+}
+$('btnPng').addEventListener('click', () => {
+  const r = renderToCanvas(192);
+  if (!r){ alert('Nothing to export yet — draw a room first.'); return; }
+  const a = document.createElement('a');
+  a.href = r.canvas.toDataURL('image/png');
+  a.download = (doc.name || 'blueprint').replace(/[^\w\- ]+/g, '') + '.png';
+  a.click();
+});
+$('btnPrint').addEventListener('click', () => {
+  const r = renderToCanvas(192);
+  if (!r){ alert('Nothing to print yet — draw a room first.'); return; }
+  const name = doc.name || 'Untitled project';
+  const scaleLabel = scaleOf(state.scale).label;
+  const today = new Date().toLocaleDateString();
+  const sqft = doc.rooms.reduce((s, rm) => s + polyArea(rm.pts) / 144, 0);
+  const win = window.open('', '_blank');
+  if (!win){ alert('Pop-up blocked — allow pop-ups for this page to print.'); return; }
+  win.document.write(
+    '<!doctype html><html><head><title>' + escAttr(name) + ' — BluPrint</title><style>'
+    + 'body{margin:0;font:12px "Segoe UI",system-ui;color:#111}'
+    + '.sheet{padding:.4in}'
+    + 'img{width:' + r.paperW.toFixed(3) + 'in;height:' + r.paperH.toFixed(3) + 'in;display:block;border:1px solid #ccc}'
+    + '.tb{display:flex;justify-content:space-between;border:1px solid #111;margin-top:.15in;padding:.12in .2in;align-items:center}'
+    + '.tb b{font-size:15px}'
+    + '.note{color:#555;margin-top:.1in}'
+    + '@media print{.note{display:none}}'
+    + '</style></head><body><div class="sheet">'
+    + '<img src="' + r.canvas.toDataURL('image/png') + '">'
+    + '<div class="tb"><div><b>' + escAttr(name) + '</b><br>BluPrint · ' + escAttr(activeLevel().name) + '</div>'
+    + '<div>Scale: <b>' + scaleLabel + '</b></div>'
+    + (sqft > 0 ? '<div>Area: <b>' + sqft.toFixed(0) + ' ft²</b></div>' : '')
+    + '<div>Date: ' + today + '</div></div>'
+    + '<p class="note">Print at <b>100% / Actual size</b> (not "Fit to page") so the plan stays true to scale.</p>'
+    + '</div><script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>'
+  );
+  win.document.close();
+});
+
+/* ---------------- Init ---------------- */
+load();
+restoreHist();
+renderLevels();
+renderElevBar();
+syncSettingsUi();
+setTool('room');
+updateUndoButtons();
+resize();
+if (doc.walls.length || doc.rooms.length) fitToContent();
+</script>
+</body>
+</html>

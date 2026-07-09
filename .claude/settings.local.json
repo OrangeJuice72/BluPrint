@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node -e ' *)",
+      "Bash(node -e \"try{require.resolve\\('jsdom'\\);console.log\\('jsdom yes'\\)}catch\\(e\\){console.log\\('jsdom no'\\)}\")",
+      "Bash(node -e \"try{require.resolve\\('puppeteer'\\);console.log\\('puppeteer yes'\\)}catch\\(e\\){console.log\\('puppeteer no'\\)}\")",
+      "Bash(npm ls *)",
+      "Bash(node smoke.js)",
+      "Bash(node render.js)",
+      "Bash(node roofs_run.js)"
+    ]
+  }
+}
