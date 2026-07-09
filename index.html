@@ -72,6 +72,44 @@
   .tb-sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
   .spacer { flex: 1; }
 
+  /* ============ Menu bar ============ */
+  #menubar { display: flex; gap: 2px; }
+  .mn { position: relative; }
+  .mn-btn {
+    border: none; background: transparent; padding: 7px 11px; border-radius: 7px;
+    font: 500 13px/1 inherit; color: var(--ink); cursor: pointer;
+  }
+  .mn-btn:hover, .mn.open .mn-btn { background: #eef1f6; }
+  .mn-drop {
+    position: absolute; top: calc(100% + 5px); left: 0; z-index: 40; display: none;
+    min-width: 204px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; box-shadow: 0 8px 24px rgba(16,24,40,.16); padding: 5px;
+  }
+  .mn.open .mn-drop { display: block; }
+  .mn-drop.wide { min-width: 268px; max-height: calc(100vh - 76px); overflow-y: auto; }
+  .mn-item {
+    padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 12.5px;
+    display: flex; justify-content: space-between; gap: 16px; color: var(--ink);
+  }
+  .mn-item:hover { background: var(--accent-soft); color: var(--accent); }
+  .mn-item .chk { color: var(--accent); font-weight: 700; }
+  .mn-sep { height: 1px; background: var(--line); margin: 4px 6px; }
+  .mn-drop .sec { padding: 6px 9px 9px; }
+
+  /* mode-palette glyph cards + room sublayers */
+  .card .glyph {
+    font: 700 12px "Segoe UI", system-ui; color: #44506a; height: 22px;
+    display: grid; place-items: center; letter-spacing: .5px;
+  }
+  .card.active .glyph { color: var(--accent); }
+  .sublvl {
+    display: flex; align-items: center; gap: 6px; padding: 3px 6px 3px 20px;
+    font-size: 11.5px; color: var(--ink); cursor: pointer; border-radius: 7px;
+  }
+  .sublvl:hover { background: #f2f6fc; }
+  .sublvl .tick { color: var(--muted); }
+  .sublvl .ar { margin-left: auto; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+
   .icon-btn {
     height: 32px; min-width: 32px; padding: 0 10px; border-radius: 8px;
     border: 1px solid var(--line); background: #fff; color: var(--ink);
@@ -266,7 +304,9 @@
     background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 10px;
     padding: 8px 12px; box-shadow: var(--shadow); font-size: 11.5px; color: var(--muted);
     display: none; min-width: 168px;
+    opacity: .65; transition: opacity .15s;
   }
+  #planInfo:hover { opacity: 1; }
   #planInfo .pi-line { display: flex; justify-content: space-between; gap: 14px; padding: 1px 0; }
   #planInfo b { color: var(--ink); font-variant-numeric: tabular-nums; }
 
@@ -283,6 +323,13 @@
     <div class="logo"><span class="mark">B</span> BluPrint</div>
     <input id="projName" placeholder="Untitled project">
     <div class="tb-sep"></div>
+    <nav id="menubar">
+      <div class="mn"><button class="mn-btn" type="button">File</button><div class="mn-drop" id="dropFiles"></div></div>
+      <div class="mn"><button class="mn-btn" type="button">Settings</button><div class="mn-drop wide" id="dropSettings"></div></div>
+      <div class="mn"><button class="mn-btn" type="button">Modes</button><div class="mn-drop" id="dropModes"></div></div>
+      <div class="mn"><button class="mn-btn" type="button">Tips</button><div class="mn-drop wide" id="dropTips"></div></div>
+    </nav>
+    <div class="tb-sep"></div>
     <div class="tb-group">
       <button class="icon-btn" id="btnUndo" title="Undo (Ctrl+Z)">↶</button>
       <button class="icon-btn" id="btnRedo" title="Redo (Ctrl+Y)">↷</button>
@@ -298,11 +345,12 @@
     <span id="totArea"></span>
     <div class="tb-sep"></div>
     <div class="tb-group">
-      <button class="icon-btn" id="btnImport">Import</button>
-      <button class="icon-btn" id="btnExport">Export</button>
-      <button class="icon-btn" id="btnPng">PNG</button>
-      <button class="icon-btn" id="btnPrint">Print</button>
       <button class="icon-btn primary" id="btnSave">Save</button>
+      <!-- actions live in the File menu; kept here hidden so their handlers still work -->
+      <span style="display:none">
+        <button id="btnImport"></button><button id="btnExport"></button>
+        <button id="btnPng"></button><button id="btnPrint"></button>
+      </span>
     </div>
     <input type="file" id="fileImport" accept=".json" style="display:none">
   </header>
@@ -310,7 +358,8 @@
   <!-- ============ Sidebar ============ -->
   <aside id="side">
     <div class="sec">
-      <h2>Build</h2>
+      <h2 id="buildTitle">Build</h2>
+      <div class="cards" id="modeTools" style="display:none"></div>
       <div class="cards" id="buildTools">
         <div class="card" data-tool="select" title="Select (V)">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3 L19 12 L12 13 L15 20 L12 21 L9 14 L5 17 Z"/></svg>
@@ -357,7 +406,7 @@
       </div>
     </div>
 
-    <div class="sec">
+    <div class="sec" id="defaultsSec">
       <h2>Defaults</h2>
       <div class="row">
         <div><label class="field">Wall stud</label><select id="studSize"></select></div>
@@ -381,7 +430,7 @@
       </div>
     </div>
 
-    <div class="sec">
+    <div class="sec" id="tipsSec">
       <h2>Tips</h2>
       <p class="hint">
         Drag a <b>Room</b> to start — walls come free.<br>
@@ -494,7 +543,42 @@ const FLOORS = [
   { id: 'tile',     label: 'Tile',     c2d: '#e9edf1', c3d: '#dde2e8' },
   { id: 'carpet',   label: 'Carpet',   c2d: '#dfe7dc', c3d: '#c9d6c4' },
   { id: 'concrete', label: 'Concrete', c2d: '#e2e2e2', c3d: '#c9c9c9' },
+  { id: 'deck',     label: 'Deck boards', c2d: '#dcb887', c3d: '#c9a06a' },
 ];
+
+/* -------- Work modes: swap the Build palette for trade layouts -------- */
+const MODES = [
+  { id: 'build', label: 'Build & structure' },
+  { id: 'plumb', label: 'Rough plumbing' },
+  { id: 'elec',  label: 'Rough electrical' },
+  { id: 'deck',  label: 'Decks & outdoor' },
+];
+const FIXTURES = {
+  toilet:   { label: 'Toilet',       glyph: 'WC',  w: 20, d: 28 },
+  sink:     { label: 'Sink',         glyph: 'SK',  w: 24, d: 20 },
+  tub:      { label: 'Tub',          glyph: 'TUB', w: 60, d: 32 },
+  shower:   { label: 'Shower',       glyph: 'SHR', w: 36, d: 36 },
+  wh:       { label: 'Water heater', glyph: 'WH',  w: 24, d: 24 },
+  drain:    { label: 'Floor drain',  glyph: 'FD',  w: 8,  d: 8  },
+  outlet:   { label: 'Outlet',       glyph: '⊖',   w: 10, d: 10 },
+  gfci:     { label: 'GFCI',         glyph: 'GFI', w: 10, d: 10 },
+  switch:   { label: 'Switch',       glyph: 'S',   w: 10, d: 10 },
+  light:    { label: 'Light',        glyph: '☀',   w: 14, d: 14 },
+  recessed: { label: 'Recessed',     glyph: 'RL',  w: 12, d: 12 },
+  fan:      { label: 'Ceiling fan',  glyph: 'CF',  w: 20, d: 20 },
+  panel:    { label: 'Panel',        glyph: 'PNL', w: 16, d: 6  },
+  post:     { label: 'Post 6×6',     glyph: '6×6', w: 6,  d: 6  },
+};
+const RUN_KINDS = {
+  pipe: { label: 'Pipe run', glyph: '∿', color: '#2b7de9', dash: [7, 5], width: 2 },
+  wire: { label: 'Wire run', glyph: '⌁', color: '#c98f2b', dash: [3, 5], width: 1.6 },
+  rail: { label: 'Railing',  glyph: '▭', color: '#6b7280', dash: [],     width: 3 },
+};
+const MODE_TOOLS = {
+  plumb: { title: 'Plumbing',   fixtures: ['toilet', 'sink', 'tub', 'shower', 'wh', 'drain'], runs: ['pipe'] },
+  elec:  { title: 'Electrical', fixtures: ['outlet', 'gfci', 'switch', 'light', 'recessed', 'fan', 'panel'], runs: ['wire'] },
+  deck:  { title: 'Deck',       fixtures: ['post'], runs: ['rail'], extra: true },
+};
 const DOOR_HEAD = 80; // top of doors & windows (inches)
 
 /* -------- Levels -------- */
@@ -521,7 +605,7 @@ const ROOF_RIDGE = [
 const PITCHES = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(p => ({ id: String(p), label: p + ':12' }));
 const OVERHANGS = [0, 6, 12, 18, 24].map(o => ({ id: String(o), label: o + '"' }));
 // tools that need drawable floor geometry — meaningless on a roof level
-const ROOF_BLOCKED = ['room', 'wall', 'door', 'window', 'stairs'];
+const ROOF_BLOCKED = ['room', 'wall', 'door', 'window', 'stairs', 'deck', 'fixture', 'run'];
 
 const JOIST_SIZES = [
   { id: '2x6',  label: '2×6'  },
@@ -625,11 +709,12 @@ const roofTypeOf = id => ROOF_TYPES.find(t => t.id === id) || ROOF_TYPES[0];
 /* Every level owns its own geometry. `doc.walls` / `.rooms` / … are
    non-enumerable accessors onto the *active* level, so the rest of the editor
    (and JSON.stringify, which skips them) needs no changes. */
-const LEVEL_ARRAYS = ['walls', 'openings', 'rooms', 'stairs', 'dims', 'texts'];
+const LEVEL_ARRAYS = ['walls', 'openings', 'rooms', 'stairs', 'dims', 'texts', 'fixtures', 'runs'];
 
 function newLevel(kind, name){
   const l = { id: uid(), kind, name, height: LEVEL_KINDS[kind].defH, visible: true,
-              walls: [], openings: [], rooms: [], stairs: [], dims: [], texts: [] };
+              walls: [], openings: [], rooms: [], stairs: [], dims: [], texts: [],
+              fixtures: [], runs: [] };
   if (kind === 'roof') l.roof = { type: 'gable', pitch: 6, overhang: 12, ridge: 'auto' };
   return l;
 }
@@ -678,10 +763,13 @@ function gradeZ(){
 const state = {
   view: '2d',
   tool: 'room',
+  mode: 'build',
+  fixKind: 'toilet', fixGhost: null,   // fixture placement (plumb/elec/deck modes)
+  runKind: 'pipe', runDraw: null,      // pipe/wire/rail line being drawn
   stud: '2x4', height: '8', doorW: 36, winW: 48,
   joist: 'auto', joistOC: 16,   // 'auto' = size each room's joists from the span chart
   scale: '1/4', grid: 12, snapGrid: true, snapEnds: true,
-  layers: { rooms: true, walls: true, openings: true, stairs: true, dims: true, texts: true, grid: true },
+  layers: { rooms: true, walls: true, openings: true, stairs: true, dims: true, texts: true, grid: true, fixtures: true },
   zoom: 1, origin: { x: 80, y: 80 },
   selected: null,
   marquee: null,              // rubber-band select rect {x1,y1,x2,y2}
@@ -748,6 +836,7 @@ function updateUndoButtons(){
 function mutate(fn){
   pushHistory(); fn(); autosave(); draw();
   if (state.view === 'framing') renderMatList();
+  renderLevels(); // keeps the room sublayers in the Layers panel current
 }
 // structural edits (levels added/removed/reordered) also refresh the level list
 function mutateLevels(fn){
@@ -910,10 +999,33 @@ function roomAt(wx, wy){
     if (pointInPoly({ x: wx, y: wy }, doc.rooms[i].pts)) return doc.rooms[i];
   return null;
 }
+function fixtureAt(wx, wy){
+  if (!state.layers.fixtures) return null;
+  for (let i = doc.fixtures.length - 1; i >= 0; i--){
+    const f = doc.fixtures[i];
+    const spec = FIXTURES[f.kind] || { w: 12, d: 12 };
+    const a = -(f.rot || 0) * Math.PI / 180;
+    const dx = wx - f.x, dy = wy - f.y;
+    const lx = dx * Math.cos(a) - dy * Math.sin(a);
+    const ly = dx * Math.sin(a) + dy * Math.cos(a);
+    if (Math.abs(lx) <= spec.w / 2 + 2 && Math.abs(ly) <= spec.d / 2 + 2) return f;
+  }
+  return null;
+}
+function runAt(wx, wy){
+  if (!state.layers.fixtures) return null;
+  for (let i = doc.runs.length - 1; i >= 0; i--){
+    const rn = doc.runs[i];
+    if (distToSeg(wx, wy, rn.x1, rn.y1, rn.x2, rn.y2) < 6 / pxPerInch()) return rn;
+  }
+  return null;
+}
 function pickAt(wx, wy){
+  const f = fixtureAt(wx, wy);if (f) return { type: 'fixture', obj: f };
   const o = openingAt(wx, wy);if (o) return { type: 'opening', obj: o };
   const t = textAt(wx, wy);   if (t) return { type: 'text', obj: t };
   const d = dimAt(wx, wy);    if (d) return { type: 'dim', obj: d };
+  const rn = runAt(wx, wy);   if (rn) return { type: 'run', obj: rn };
   const s = stairAt(wx, wy);  if (s) return { type: 'stair', obj: s };
   const w = wallAt(wx, wy);   if (w) return { type: 'wall', obj: w };
   const r = roomAt(wx, wy);   if (r) return { type: 'room', obj: r };
@@ -1171,6 +1283,10 @@ function drawGrid(g, T, W, H){
 function renderScene(g, T, interactive){
   const L = state.layers;
   if (L.rooms) for (const r of doc.rooms) drawRoom(g, T, r, interactive && isSel('room', r));
+  if (L.fixtures){
+    for (const rn of doc.runs) drawRun(g, T, rn, interactive && isSel('run', rn));
+    for (const f of doc.fixtures) drawFixture(g, T, f, interactive && isSel('fixture', f));
+  }
   if (L.stairs) for (const st of doc.stairs) drawStairs(g, T, st, interactive && isSel('stair', st));
   if (L.walls) for (const w of doc.walls) drawWall(g, T, w, interactive && isSel('wall', w));
   if (L.walls && L.openings) for (const o of doc.openings) drawOpening(g, T, o, interactive && isSel('opening', o));
@@ -1220,6 +1336,12 @@ function itemsInRect(x0, y0, x1, y1){
     if (segIntersectsRect(d.x1, d.y1, d.x2, d.y2, x0, y0, x1, y1)) items.push({ type: 'dim', obj: d });
   if (L.rooms) for (const r of doc.rooms)
     if (r.pts.some(p => inBox(p.x, p.y))) items.push({ type: 'room', obj: r });
+  if (L.fixtures){
+    for (const f of doc.fixtures)
+      if (inBox(f.x, f.y)) items.push({ type: 'fixture', obj: f });
+    for (const rn of doc.runs)
+      if (segIntersectsRect(rn.x1, rn.y1, rn.x2, rn.y2, x0, y0, x1, y1)) items.push({ type: 'run', obj: rn });
+  }
   return items;
 }
 
@@ -1398,6 +1520,139 @@ function drawText(g, T, t, sel){
   }
 }
 
+/* -------- Fixture & run symbols (plumbing / electrical / deck) -------- */
+function rrPath(g, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function drawFixture(g, T, f, sel){
+  const spec = FIXTURES[f.kind] || { w: 12, d: 12, glyph: '?' };
+  const p = tw2s(T, f.x, f.y);
+  const s = T.s;
+  const w = spec.w * s, d = spec.d * s;
+  const col = sel ? T.th.furnSel : T.th.furnLine;
+  g.save();
+  g.translate(p.x, p.y);
+  g.rotate((f.rot || 0) * Math.PI / 180);
+  g.strokeStyle = col;
+  g.fillStyle = T.th.furnFill;
+  g.lineWidth = Math.max(1.1 * T.k, 1);
+  const label = txt => {
+    g.font = '700 ' + Math.max(8, Math.min(11 * T.k, d * 0.5)) + 'px "Segoe UI", system-ui';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = col;
+    g.fillText(txt, 0, 0);
+  };
+  switch (f.kind){
+    case 'toilet':
+      g.beginPath(); g.rect(-w / 2, -d / 2, w, 8 * s); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(0, 4 * s, w * 0.38, d * 0.32, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      break;
+    case 'sink':
+      rrPath(g, -w / 2, -d / 2, w, d, 2 * s); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(0, 0, w * 0.3, d * 0.3, 0, 0, Math.PI * 2); g.stroke();
+      break;
+    case 'tub':
+      rrPath(g, -w / 2, -d / 2, w, d, 4 * s); g.fill(); g.stroke();
+      rrPath(g, -w / 2 + 3 * s, -d / 2 + 3 * s, w - 6 * s, d - 6 * s, 5 * s); g.stroke();
+      break;
+    case 'shower':
+      g.beginPath(); g.rect(-w / 2, -d / 2, w, d); g.fill(); g.stroke();
+      g.beginPath();
+      g.moveTo(-w / 2, -d / 2); g.lineTo(w / 2, d / 2);
+      g.moveTo(w / 2, -d / 2); g.lineTo(-w / 2, d / 2);
+      g.stroke();
+      break;
+    case 'wh':
+      g.beginPath(); g.arc(0, 0, w / 2, 0, Math.PI * 2); g.fill(); g.stroke();
+      label('WH');
+      break;
+    case 'drain':
+      g.beginPath(); g.arc(0, 0, w / 2, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath();
+      g.moveTo(-w / 2, 0); g.lineTo(w / 2, 0);
+      g.moveTo(0, -d / 2); g.lineTo(0, d / 2);
+      g.stroke();
+      break;
+    case 'outlet': case 'gfci':
+      g.beginPath(); g.arc(0, 0, w / 2, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath();
+      g.moveTo(-w * 0.9, 0); g.lineTo(-w / 2, 0);
+      g.moveTo(w / 2, 0); g.lineTo(w * 0.9, 0);
+      g.stroke();
+      if (f.kind === 'gfci') label('G');
+      break;
+    case 'switch':
+      label('S');
+      break;
+    case 'light':
+      g.beginPath(); g.arc(0, 0, w / 2, 0, Math.PI * 2); g.fill(); g.stroke();
+      for (let i = 0; i < 4; i++){
+        const a = i * Math.PI / 2 + Math.PI / 4;
+        g.beginPath();
+        g.moveTo(Math.cos(a) * w / 2, Math.sin(a) * w / 2);
+        g.lineTo(Math.cos(a) * w * 0.75, Math.sin(a) * w * 0.75);
+        g.stroke();
+      }
+      break;
+    case 'recessed':
+      g.setLineDash([3 * T.k, 2.5 * T.k]);
+      g.beginPath(); g.arc(0, 0, w / 2, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([]);
+      break;
+    case 'fan':
+      g.beginPath(); g.arc(0, 0, w * 0.2, 0, Math.PI * 2); g.fill(); g.stroke();
+      for (let i = 0; i < 4; i++){
+        const a = i * Math.PI / 2;
+        g.beginPath();
+        g.ellipse(Math.cos(a) * w * 0.33, Math.sin(a) * w * 0.33, w * 0.16, w * 0.09, a, 0, Math.PI * 2);
+        g.stroke();
+      }
+      break;
+    case 'panel':
+      g.fillStyle = col;
+      g.fillRect(-w / 2, -d / 2, w, d);
+      break;
+    case 'post':
+      g.beginPath(); g.rect(-w / 2, -d / 2, w, d); g.fill(); g.stroke();
+      g.beginPath();
+      g.moveTo(-w / 2, -d / 2); g.lineTo(w / 2, d / 2);
+      g.moveTo(w / 2, -d / 2); g.lineTo(-w / 2, d / 2);
+      g.stroke();
+      break;
+    default:
+      g.beginPath(); g.rect(-w / 2, -d / 2, w, d); g.fill(); g.stroke();
+  }
+  if (sel){
+    g.strokeStyle = T.th.furnSel; g.lineWidth = 1.5;
+    g.setLineDash([4, 3]);
+    g.strokeRect(-w / 2 - 4, -d / 2 - 4, w + 8, d + 8);
+    g.setLineDash([]);
+  }
+  g.restore();
+}
+function drawRun(g, T, rn, sel){
+  const spec = RUN_KINDS[rn.kind] || RUN_KINDS.pipe;
+  const a = tw2s(T, rn.x1, rn.y1), b = tw2s(T, rn.x2, rn.y2);
+  g.strokeStyle = sel ? T.th.furnSel : spec.color;
+  g.lineWidth = spec.width * T.k;
+  g.setLineDash(spec.dash.map(v => v * T.k));
+  g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  g.setLineDash([]);
+  if (sel){
+    for (const p of [a, b]){
+      g.fillStyle = '#fff'; g.lineWidth = 2;
+      g.beginPath(); g.arc(p.x, p.y, 5, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+  }
+}
+
 /* -------- Staircase 2D symbol -------- */
 function drawStairs(g, T, st, sel){
   const L = stairLayout(st);
@@ -1481,6 +1736,20 @@ function drawPreviews(g, T){
     g.globalAlpha = 0.65;
     drawStairs(g, T, state.stairGhost, true);
     g.globalAlpha = 1;
+  }
+  if (state.fixGhost){
+    g.globalAlpha = 0.65;
+    drawFixture(g, T, state.fixGhost, true);
+    g.globalAlpha = 1;
+  }
+  if (state.runDraw){
+    drawRun(g, T, { ...state.runDraw, kind: state.runKind }, true);
+    const a = tw2s(T, state.runDraw.x1, state.runDraw.y1);
+    const b = tw2s(T, state.runDraw.x2, state.runDraw.y2);
+    const len = Math.hypot(state.runDraw.x2 - state.runDraw.x1, state.runDraw.y2 - state.runDraw.y1);
+    if (len > 6)
+      drawRotLabel(g, T, (a.x + b.x) / 2, (a.y + b.y) / 2,
+        Math.atan2(b.y - a.y, b.x - a.x), fmtFI(len), -10, th.preview);
   }
   if (state.dimStart){
     const p = tw2s(T, state.dimStart.x, state.dimStart.y);
@@ -2546,6 +2815,23 @@ canvas.addEventListener('mousedown', e => {
       state.roomDrag = { x1: s.x, y1: s.y, x2: s.x, y2: s.y };
       break;
     }
+    case 'deck': {
+      const s = snapPoint(p.x, p.y);
+      state.roomDrag = { x1: s.x, y1: s.y, x2: s.x, y2: s.y, deck: true };
+      break;
+    }
+    case 'fixture': {
+      if (state.fixGhost){
+        const f = { ...state.fixGhost, id: uid() };
+        mutate(() => doc.fixtures.push(f));
+      }
+      break;
+    }
+    case 'run': {
+      const s = snapPoint(p.x, p.y);
+      state.runDraw = { x1: s.x, y1: s.y, x2: s.x, y2: s.y };
+      break;
+    }
     case 'wall': {
       const s = snapPoint(p.x, p.y);
       state.drawing = { x1: s.x, y1: s.y, x2: s.x, y2: s.y };
@@ -2631,6 +2917,8 @@ function dragState(hit){
   if (type === 'dim') return { x1: obj.x1, y1: obj.y1, x2: obj.x2, y2: obj.y2 };
   if (type === 'text') return { x: obj.x, y: obj.y };
   if (type === 'stair') return { x: obj.x, y: obj.y };
+  if (type === 'fixture') return { x: obj.x, y: obj.y };
+  if (type === 'run') return { x1: obj.x1, y1: obj.y1, x2: obj.x2, y2: obj.y2 };
   return {};
 }
 
@@ -2697,8 +2985,31 @@ window.addEventListener('mousemove', e => {
     draw();
     return;
   }
+  if (state.runDraw){
+    let s = snapPoint(p.x, p.y);
+    let ex = s.x, ey = s.y;
+    if (e.shiftKey){
+      const o = applyOrtho(state.runDraw.x1, state.runDraw.y1, ex, ey);
+      ex = o.x; ey = o.y;
+    }
+    state.runDraw.x2 = ex; state.runDraw.y2 = ey;
+    state.cursor = { x: ex, y: ey };
+    draw();
+    return;
+  }
   if (state.drag){ handleDrag(p); return; }
 
+  if (state.tool === 'fixture' && !onRoof){
+    const s = state.snapGrid
+      ? { x: Math.round(p.x / state.grid) * state.grid, y: Math.round(p.y / state.grid) * state.grid }
+      : p;
+    state.fixGhost = {
+      kind: state.fixKind, x: s.x, y: s.y,
+      rot: state.fixGhost ? state.fixGhost.rot : 0,
+    };
+    draw();
+    return;
+  }
   if (state.tool === 'stairs' && !onRoof){
     const s = state.snapGrid
       ? { x: Math.round(p.x / state.grid) * state.grid, y: Math.round(p.y / state.grid) * state.grid }
@@ -2769,11 +3080,11 @@ function handleDrag(p){
   } else if (d.kind === 'room'){
     const sd = snapDelta(d.orig.pts[0].x, d.orig.pts[0].y);
     d.obj.pts = d.orig.pts.map(pt => ({ x: pt.x + sd.dx, y: pt.y + sd.dy }));
-  } else if (d.kind === 'dim'){
+  } else if (d.kind === 'dim' || d.kind === 'run'){
     const sd = snapDelta(d.orig.x1, d.orig.y1);
     d.obj.x1 = d.orig.x1 + sd.dx; d.obj.y1 = d.orig.y1 + sd.dy;
     d.obj.x2 = d.orig.x2 + sd.dx; d.obj.y2 = d.orig.y2 + sd.dy;
-  } else if (d.kind === 'text' || d.kind === 'stair'){
+  } else if (d.kind === 'text' || d.kind === 'stair' || d.kind === 'fixture'){
     const sd = snapDelta(d.orig.x, d.orig.y);
     d.obj.x = d.orig.x + sd.dx; d.obj.y = d.orig.y + sd.dy;
   } else if (d.kind === 'multi'){
@@ -2785,12 +3096,12 @@ function handleDrag(p){
     }
     for (const it of d.orig){
       const o = it.obj, s = it.data;
-      if (it.type === 'wall' || it.type === 'dim'){
+      if (it.type === 'wall' || it.type === 'dim' || it.type === 'run'){
         o.x1 = s.x1 + ddx; o.y1 = s.y1 + ddy;
         o.x2 = s.x2 + ddx; o.y2 = s.y2 + ddy;
       } else if (it.type === 'room'){
         o.pts = s.pts.map(pt => ({ x: pt.x + ddx, y: pt.y + ddy }));
-      } else if (it.type === 'stair' || it.type === 'text'){
+      } else if (it.type === 'stair' || it.type === 'text' || it.type === 'fixture'){
         o.x = s.x + ddx; o.y = s.y + ddy;
       }
     }
@@ -2829,23 +3140,43 @@ window.addEventListener('mouseup', e => {
     const y1 = Math.min(r.y1, r.y2), y2 = Math.max(r.y1, r.y2);
     if (x2 - x1 >= 24 && y2 - y1 >= 24){
       const lvl = activeLevel();
-      const below = lvl.kind === 'foundation' || lvl.kind === 'basement';
-      const room = {
-        id: uid(), name: 'Room ' + (doc.rooms.length + 1), floor: below ? 'concrete' : 'wood',
-        pts: [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }],
-      };
-      const mkWall = (ax, ay, bx, by) =>
-        ({ id: uid(), x1: ax, y1: ay, x2: bx, y2: by, stud: state.stud, height: lvl.height });
-      mutate(() => {
-        doc.rooms.push(room);
-        doc.walls.push(
-          mkWall(x1, y1, x2, y1), mkWall(x2, y1, x2, y2),
-          mkWall(x2, y2, x1, y2), mkWall(x1, y2, x1, y1),
-        );
-      });
-      select({ type: 'room', obj: room });
+      const pts = [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }];
+      if (r.deck){
+        // a deck is an open platform — floor structure, no walls
+        const room = {
+          id: uid(), name: 'Deck ' + (doc.rooms.filter(rm => rm.deck).length + 1),
+          floor: 'deck', deck: true, pts,
+        };
+        mutate(() => doc.rooms.push(room));
+        select({ type: 'room', obj: room });
+      } else {
+        const below = lvl.kind === 'foundation' || lvl.kind === 'basement';
+        const room = {
+          id: uid(), name: 'Room ' + (doc.rooms.length + 1), floor: below ? 'concrete' : 'wood',
+          pts,
+        };
+        const mkWall = (ax, ay, bx, by) =>
+          ({ id: uid(), x1: ax, y1: ay, x2: bx, y2: by, stud: state.stud, height: lvl.height });
+        mutate(() => {
+          doc.rooms.push(room);
+          doc.walls.push(
+            mkWall(x1, y1, x2, y1), mkWall(x2, y1, x2, y2),
+            mkWall(x2, y2, x1, y2), mkWall(x1, y2, x1, y1),
+          );
+        });
+        select({ type: 'room', obj: room });
+      }
     }
     state.roomDrag = null;
+    draw();
+  }
+  if (state.runDraw){
+    const rn = state.runDraw;
+    if (Math.hypot(rn.x2 - rn.x1, rn.y2 - rn.y1) >= 4){
+      const run = { id: uid(), kind: state.runKind, x1: rn.x1, y1: rn.y1, x2: rn.x2, y2: rn.y2 };
+      mutate(() => doc.runs.push(run));
+    }
+    state.runDraw = null;
     draw();
   }
   if (state.drawing){
@@ -3016,7 +3347,8 @@ function renderProps(){
   if (type === 'multi'){
     $('propsTitle').textContent = sel.items.length + ' items selected';
     const counts = {};
-    const names = { wall: 'Walls', room: 'Rooms', stair: 'Stairs', dim: 'Dimensions', text: 'Labels', opening: 'Openings' };
+    const names = { wall: 'Walls', room: 'Rooms', stair: 'Stairs', dim: 'Dimensions', text: 'Labels',
+      opening: 'Openings', fixture: 'Fixtures', run: 'Runs' };
     sel.items.forEach(i => counts[i.type] = (counts[i.type] || 0) + 1);
     for (const [k, v] of Object.entries(counts)) html += propLine(names[k] || k, v);
     html += '<p class="hint" style="margin-top:6px">Drag any selected item to move the group. Shift-click adds/removes.</p>';
@@ -3070,6 +3402,15 @@ function renderProps(){
     $('propsTitle').textContent = 'Text';
     html += '<label class="field">Text</label><input type="text" id="ppText" value="' + escAttr(obj.text) + '">';
     html += '<label class="field">Size (in)</label><input type="number" id="ppSize" value="' + obj.size + '" min="2" step="2">';
+  } else if (type === 'fixture'){
+    const spec = FIXTURES[obj.kind] || {};
+    $('propsTitle').textContent = spec.label || 'Fixture';
+    html += propLine('Size', fmtFI(spec.w || 12) + ' × ' + fmtFI(spec.d || 12));
+    html += '<button class="btn" id="ppR90" style="margin-top:6px">Rotate 90° (R)</button>';
+  } else if (type === 'run'){
+    const spec = RUN_KINDS[obj.kind] || {};
+    $('propsTitle').textContent = spec.label || 'Run';
+    html += propLine('Length', fmtFI(Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1)));
   }
   html += '<button class="btn danger" id="ppDelete" style="margin-top:10px">Delete</button>';
   $('propsBody').innerHTML = html;
@@ -3127,6 +3468,8 @@ function removeObject(sel){
   else if (type === 'stair') doc.stairs = doc.stairs.filter(s => s !== obj);
   else if (type === 'dim') doc.dims = doc.dims.filter(d => d !== obj);
   else if (type === 'text') doc.texts = doc.texts.filter(t => t !== obj);
+  else if (type === 'fixture') doc.fixtures = doc.fixtures.filter(f => f !== obj);
+  else if (type === 'run') doc.runs = doc.runs.filter(r => r !== obj);
 }
 
 /* ---------------- Toolbar / sidebar ---------------- */
@@ -3137,6 +3480,9 @@ const TOOL_INFO = {
   door:   ['Door', 'click on a wall to place'],
   window: ['Window', 'click on a wall to place'],
   stairs: ['Stairs', 'click to place · R rotates · edit type in the side panel'],
+  deck:   ['Deck', 'drag a rectangle to create a deck platform'],
+  fixture:['Fixture', 'click to place · R rotates · Esc to stop'],
+  run:    ['Run', 'drag to draw · hold Shift for straight'],
   dim:    ['Dimension', 'click start, then end'],
   text:   ['Text', 'click to place a label'],
   eraser: ['Eraser', 'click anything to delete'],
@@ -3147,16 +3493,130 @@ function setTool(tool){
   if (activeLevel().kind === 'roof' && ROOF_BLOCKED.includes(tool)) tool = 'select';
   hideCtxMenu();
   state.tool = tool;
-  state.stairGhost = null;
+  state.stairGhost = null; state.fixGhost = null; state.runDraw = null;
   state.drawing = null; state.roomDrag = null; state.dimStart = null; state.hoverOpening = null;
   document.querySelectorAll('.card[data-tool]').forEach(t =>
     t.classList.toggle('active', t.dataset.tool === tool));
+  // fixture/run palette cards manage their own active state
+  document.querySelectorAll('#modeTools .card:not([data-tool])').forEach(c => c.classList.remove('active'));
   if (tool !== 'select') select(null);
   const info = TOOL_INFO[tool];
   $('ttName').textContent = info[0];
   $('ttHint').textContent = info[1];
   canvas.style.cursor = (tool === 'select' || tool === 'eraser') ? 'default' : 'crosshair';
   if (state.view !== '2d') enter2d(); else draw();
+}
+
+/* ==================================================================
+   MENU BAR & WORK MODES
+   ================================================================== */
+function closeMenus(){ document.querySelectorAll('.mn.open').forEach(m => m.classList.remove('open')); }
+document.querySelectorAll('.mn > .mn-btn').forEach(btn =>
+  btn.addEventListener('click', e => {
+    const mn = btn.parentElement;
+    const wasOpen = mn.classList.contains('open');
+    closeMenus();
+    if (!wasOpen) mn.classList.add('open');
+    e.stopPropagation();
+  }));
+document.addEventListener('mousedown', e => {
+  if (!e.target.closest('.mn')) closeMenus();
+});
+
+// File menu
+(function buildFilesMenu(){
+  const items = [
+    ['New project…', () => clearAll()],
+    ['Open / Import…', () => $('fileImport').click()],
+    ['Save', () => $('btnSave').click()],
+    null,
+    ['Export project (.json)', () => $('btnExport').click()],
+    ['Export image (PNG)', () => $('btnPng').click()],
+    ['Print to scale…', () => $('btnPrint').click()],
+  ];
+  const drop = $('dropFiles');
+  for (const it of items){
+    if (!it){ drop.appendChild(Object.assign(document.createElement('div'), { className: 'mn-sep' })); continue; }
+    const d = document.createElement('div');
+    d.className = 'mn-item';
+    d.textContent = it[0];
+    d.addEventListener('click', () => { closeMenus(); it[1](); });
+    drop.appendChild(d);
+  }
+})();
+function clearAll(){
+  if (!confirm('Start a new project? The current drawing stays in undo history.')) return;
+  mutateLevels(() => {
+    doc.levels = [newLevel('floor', 'Level 1')];
+    doc.active = 0;
+    doc.name = '';
+  });
+  select(null);
+  syncSettingsUi();
+  fitToContent();
+}
+
+// Settings & Tips menus adopt the existing sidebar sections
+$('dropSettings').appendChild($('defaultsSec'));
+$('dropTips').appendChild($('tipsSec'));
+
+// Modes menu
+function buildModesMenu(){
+  $('dropModes').innerHTML = MODES.map(m =>
+    '<div class="mn-item" data-mode="' + m.id + '"><span>' + m.label + '</span><span class="chk">'
+    + (state.mode === m.id ? '✓' : '') + '</span></div>').join('');
+  $('dropModes').querySelectorAll('.mn-item').forEach(it =>
+    it.addEventListener('click', () => { closeMenus(); setMode(it.dataset.mode); }));
+}
+
+const SVG_SELECT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3 L19 12 L12 13 L15 20 L12 21 L9 14 L5 17 Z"/></svg>';
+const SVG_ERASER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 20 H18 M4 15 L13 4 L20 10 L12 20 H8 Z"/></svg>';
+const SVG_DECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="6" width="16" height="12"/><path d="M8 6 V18 M12 6 V18 M16 6 V18"/></svg>';
+
+function setMode(id){
+  if (id !== 'build' && !MODE_TOOLS[id]) id = 'build';
+  state.mode = id;
+  const buildGrid = $('buildTools'), modeGrid = $('modeTools');
+  if (id === 'build'){
+    $('buildTitle').textContent = 'Build';
+    buildGrid.style.display = '';
+    modeGrid.style.display = 'none';
+    modeGrid.innerHTML = '';
+  } else {
+    const M = MODE_TOOLS[id];
+    $('buildTitle').textContent = M.title;
+    buildGrid.style.display = 'none';
+    modeGrid.style.display = '';
+    let html = '<div class="card" data-tool="select" title="Select (V)">' + SVG_SELECT + '<span>Select</span></div>';
+    if (M.extra) html += '<div class="card" data-tool="deck" title="Deck platform">' + SVG_DECK + '<span>Deck</span></div>';
+    for (const k of M.fixtures)
+      html += '<div class="card" data-fixt="' + k + '"><div class="glyph">' + FIXTURES[k].glyph + '</div><span>' + FIXTURES[k].label + '</span></div>';
+    for (const k of M.runs)
+      html += '<div class="card" data-runt="' + k + '"><div class="glyph">' + RUN_KINDS[k].glyph + '</div><span>' + RUN_KINDS[k].label + '</span></div>';
+    html += '<div class="card" data-tool="eraser" title="Eraser (E)">' + SVG_ERASER + '<span>Erase</span></div>';
+    modeGrid.innerHTML = html;
+    modeGrid.querySelectorAll('.card[data-tool]').forEach(t =>
+      t.addEventListener('click', () => setTool(t.dataset.tool)));
+    modeGrid.querySelectorAll('.card[data-fixt]').forEach(t =>
+      t.addEventListener('click', () => setFixTool(t.dataset.fixt, t)));
+    modeGrid.querySelectorAll('.card[data-runt]').forEach(t =>
+      t.addEventListener('click', () => setRunTool(t.dataset.runt, t)));
+  }
+  buildModesMenu();
+  autosave();
+  setTool('select');
+}
+function setFixTool(kind, card){
+  state.fixKind = kind;
+  setTool('fixture');
+  card.classList.add('active');
+  $('ttName').textContent = FIXTURES[kind].label;
+}
+function setRunTool(kind, card){
+  state.runKind = kind;
+  setTool('run');
+  card.classList.add('active');
+  $('ttName').textContent = RUN_KINDS[kind].label;
 }
 
 /* ==================================================================
@@ -3254,13 +3714,34 @@ function renderLevels(){
     const sub = l.kind === 'roof'
       ? roofTypeOf(l.roof.type).label + (l.roof.type === 'flat' ? '' : ' · ' + l.roof.pitch + ':12')
       : LEVEL_KINDS[l.kind].label + ' · ' + heightOf(l.height).label + ' · ' + fmtElev(bases[i], grade);
-    return '<div class="lvl' + (i === doc.active ? ' active' : '') + (l.visible ? '' : ' off') + '" data-i="' + i + '">'
+    let html = '<div class="lvl' + (i === doc.active ? ' active' : '') + (l.visible ? '' : ' off') + '" data-i="' + i + '">'
       + '<div class="nm"><b>' + escAttr(l.name) + '</b><span>' + sub + '</span></div>'
       + '<button class="mini vis" data-i="' + i + '" title="Show / hide">' + (l.visible ? '👁' : '·') + '</button>'
       + (l.kind === 'roof' ? '' : '<button class="mini dup" data-i="' + i + '" title="Duplicate this level above it">⧉</button>')
       + '<button class="mini del" data-i="' + i + '" title="Delete level">✕</button>'
       + '</div>';
+    // room sublayers: click one to grab the whole room (floor + its walls)
+    if (l.kind !== 'roof') html += l.rooms.map((rm, ri) =>
+      '<div class="sublvl" data-i="' + i + '" data-ri="' + ri + '" title="Select the whole room — walls included">'
+      + '<span class="tick">└</span><span>' + escAttr(rm.name) + '</span>'
+      + '<span class="ar">' + (polyArea(rm.pts) / 144).toFixed(0) + ' ft²</span></div>').join('');
+    return html;
   }).join('');
+
+  $('levelList').querySelectorAll('.sublvl').forEach(el => {
+    el.addEventListener('click', () => {
+      const i = +el.dataset.i, ri = +el.dataset.ri;
+      if (i !== doc.active) setActiveLevel(i);
+      const rm = doc.levels[i].rooms[ri];
+      if (rm) selectRoomGroup(rm);
+    });
+    el.addEventListener('dblclick', () => {
+      const rm = doc.levels[+el.dataset.i].rooms[+el.dataset.ri];
+      if (!rm) return;
+      const n = prompt('Room name:', rm.name);
+      if (n !== null && n.trim()) mutateLevels(() => rm.name = n.trim());
+    });
+  });
 
   const list = $('levelList');
   list.querySelectorAll('.lvl').forEach(el => el.addEventListener('click', e => {
@@ -3282,6 +3763,24 @@ function renderLevels(){
   list.querySelectorAll('.del').forEach(b => b.addEventListener('click', () => deleteLevel(+b.dataset.i)));
 
   renderRoofProps();
+}
+
+/* Select a room as a whole: the floor polygon plus every wall sitting on its
+   boundary, as one multi-selection (group move / group delete just work). */
+function selectRoomGroup(room){
+  const onEdge = pt => {
+    for (let k = 0; k < room.pts.length; k++){
+      const a = room.pts[k], b = room.pts[(k + 1) % room.pts.length];
+      if (distToSeg(pt.x, pt.y, a.x, a.y, b.x, b.y) < 1) return true;
+    }
+    return false;
+  };
+  const items = [{ type: 'room', obj: room }];
+  for (const w of doc.walls)
+    if (onEdge({ x: w.x1, y: w.y1 }) && onEdge({ x: w.x2, y: w.y2 }))
+      items.push({ type: 'wall', obj: w });
+  if (state.view !== '2d') enter2d();
+  select(items.length > 1 ? { type: 'multi', items } : items[0]);
 }
 
 function renderRoofProps(){
@@ -3313,6 +3812,7 @@ const LAYER_DEFS = [
   ['stairs',   'Stairs'],
   ['dims',     'Dimensions'],
   ['texts',    'Text labels'],
+  ['fixtures', 'Fixtures & runs'],
   ['grid',     'Grid'],
 ];
 function renderLayersPanel(){
@@ -3332,7 +3832,8 @@ function renderLayersPanel(){
 function updateLayerCounts(){
   const counts = {
     rooms: doc.rooms.length, walls: doc.walls.length, openings: doc.openings.length,
-    stairs: doc.stairs.length, dims: doc.dims.length, texts: doc.texts.length, grid: '',
+    stairs: doc.stairs.length, dims: doc.dims.length, texts: doc.texts.length,
+    fixtures: doc.fixtures.length + doc.runs.length, grid: '',
   };
   for (const [id] of LAYER_DEFS){
     const el = $('lcnt-' + id);
@@ -3430,6 +3931,8 @@ function contentBounds(){
     grow(g.a.x, g.a.y); grow(g.b.x, g.b.y);
   }
   for (const t of doc.texts) grow(t.x, t.y);
+  for (const f of doc.fixtures){ grow(f.x - 18, f.y - 18); grow(f.x + 18, f.y + 18); }
+  for (const rn of doc.runs){ grow(rn.x1, rn.y1); grow(rn.x2, rn.y2); }
   if (minX === Infinity) return null;
   return { minX, minY, maxX, maxY };
 }
@@ -3467,12 +3970,15 @@ window.addEventListener('keydown', e => {
   if (e.key === '['){ setActiveLevel(doc.active - 1); return; }
   const k = e.key.toLowerCase();
   if (k === 'r'){
-    // rotate a staircase if placing/selected, else switch to room tool
+    // rotate a staircase/fixture if placing/selected, else switch to room tool
     if (state.tool === 'stairs' && state.stairGhost){
       state.stairGhost.rot = (state.stairGhost.rot + 90) % 360; draw();
     }
-    else if (state.selected && state.selected.type === 'stair')
-      mutateSel(st => st.rot = (st.rot + 90) % 360);
+    else if (state.tool === 'fixture' && state.fixGhost){
+      state.fixGhost.rot = ((state.fixGhost.rot || 0) + 90) % 360; draw();
+    }
+    else if (state.selected && (state.selected.type === 'stair' || state.selected.type === 'fixture'))
+      mutateSel(o => o.rot = ((o.rot || 0) + 90) % 360);
     else setTool('room');
     return;
   }
@@ -3480,9 +3986,11 @@ window.addEventListener('keydown', e => {
   else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
   else if (e.key === 'Escape'){
     hideCtxMenu();
+    closeMenus();
     if (state.view === 'framing' || state.view === 'elev'){ enter2d(); return; }
     state.drawing = null; state.roomDrag = null; state.dimStart = null;
     state.hoverOpening = null; state.stairGhost = null; state.marquee = null;
+    state.fixGhost = null; state.runDraw = null;
     select(null); draw();
   }
 });
@@ -3577,7 +4085,7 @@ function serialize(){
     doc,
     settings: { scale: state.scale, grid: state.grid, stud: state.stud,
       doorW: state.doorW, winW: state.winW, joist: state.joist, joistOC: state.joistOC,
-      showUnder: state.showUnder, xray: state.xray, layers: state.layers },
+      showUnder: state.showUnder, xray: state.xray, layers: state.layers, mode: state.mode },
   });
 }
 function autosave(){ try { localStorage.setItem(LS_KEY, serialize()); } catch (_){} }
@@ -3635,6 +4143,7 @@ function applyLoaded(newDoc, settings){
     if (settings.showUnder !== undefined) state.showUnder = !!settings.showUnder;
     if (settings.xray !== undefined) state.xray = !!settings.xray;
     if (settings.layers) Object.assign(state.layers, settings.layers);
+    if (settings.mode) state.mode = settings.mode;
   }
   renderLevels();
   renderLayersPanel();
@@ -3757,7 +4266,9 @@ renderLevels();
 renderLayersPanel();
 renderElevBar();
 syncSettingsUi();
-setTool('room');
+buildModesMenu();
+if (state.mode !== 'build') setMode(state.mode);
+else setTool('room');
 updateUndoButtons();
 resize();
 if (doc.walls.length || doc.rooms.length) fitToContent();
