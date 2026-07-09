@@ -358,24 +358,6 @@
     </div>
 
     <div class="sec">
-      <h2>Levels</h2>
-      <div id="levelList"></div>
-      <div class="row" style="margin-top:7px">
-        <button class="btn sm" id="addStory">+ Story</button>
-        <button class="btn sm" id="addRoof">+ Roof</button>
-      </div>
-      <div class="row" style="margin-top:5px">
-        <button class="btn sm" id="addBasement">+ Basement</button>
-        <button class="btn sm" id="addFoundation">+ Foundation</button>
-      </div>
-      <div>
-        <label class="check"><input type="checkbox" id="showUnder" checked> Show level below</label>
-        <label class="check"><input type="checkbox" id="xray"> X-ray ground (3D)</label>
-      </div>
-      <div id="roofProps"></div>
-    </div>
-
-    <div class="sec">
       <h2>Defaults</h2>
       <div class="row">
         <div><label class="field">Wall stud</label><select id="studSize"></select></div>
@@ -436,8 +418,25 @@
 
   <!-- ============ Right panel: layers / selection / takeoff ============ -->
   <aside id="right">
+    <div class="sec" id="levelsSec">
+      <h2>Layers — building levels</h2>
+      <div id="levelList"></div>
+      <div class="row" style="margin-top:7px">
+        <button class="btn sm" id="addStory">+ Story</button>
+        <button class="btn sm" id="addRoof">+ Roof</button>
+      </div>
+      <div class="row" style="margin-top:5px">
+        <button class="btn sm" id="addBasement">+ Basement</button>
+        <button class="btn sm" id="addFoundation">+ Foundation</button>
+      </div>
+      <div>
+        <label class="check"><input type="checkbox" id="showUnder" checked> Show level below</label>
+        <label class="check"><input type="checkbox" id="xray"> X-ray ground (3D)</label>
+      </div>
+      <div id="roofProps"></div>
+    </div>
     <div class="sec" id="layersSec">
-      <h2>Layers</h2>
+      <h2>Show / hide</h2>
       <div id="layersBody"></div>
     </div>
     <div class="sec" id="props">
@@ -1531,6 +1530,60 @@ function buildSolids(){
   return faces;
 }
 
+/* A wall whose two ends touch walls of *different* heights slopes its top to
+   join them (the gable/wedge end-wall case). Neighbors at equal heights — or a
+   free end — leave the wall flat at its own height. `slope:'flat'` opts out. */
+function wallEndHeights(w, lvl){
+  const l = lvl || activeLevel();
+  const own = heightOf(w.height || l.height).inches;
+  if (w.slope === 'flat') return { h1: own, h2: own, sloped: false };
+  const hAt = (x, y) => {
+    let h = null;
+    for (const o of l.walls){
+      if (o === w) continue;
+      for (const [ox, oy] of [[o.x1, o.y1], [o.x2, o.y2]]){
+        if (Math.abs(ox - x) < 0.5 && Math.abs(oy - y) < 0.5){
+          const oh = heightOf(o.height || l.height).inches;
+          h = h === null ? oh : Math.max(h, oh);
+        }
+      }
+    }
+    return h;
+  };
+  const n1 = hAt(w.x1, w.y1), n2 = hAt(w.x2, w.y2);
+  if (n1 !== null && n2 !== null && Math.abs(n1 - n2) > 0.5)
+    return { h1: n1, h2: n2, sloped: true };
+  return { h1: own, h2: own, sloped: false };
+}
+
+// wall segment box whose top may differ at each end (zA at t0's end, zB at t1's)
+function slopedBoxFaces(faces, A, B, nx, ny, half, z0, zA, zB, sideColor, topColor){
+  const c = [
+    { x: A.x + nx * half, y: A.y + ny * half },
+    { x: B.x + nx * half, y: B.y + ny * half },
+    { x: B.x - nx * half, y: B.y - ny * half },
+    { x: A.x - nx * half, y: A.y - ny * half },
+  ];
+  const zt = [zA, zB, zB, zA];
+  let bx = 0, by = 0;
+  for (const p of c){ bx += p.x; by += p.y; }
+  bx /= 4; by /= 4;
+  for (let i = 0; i < 4; i++){
+    const p = c[i], q = c[(i + 1) % 4];
+    let n = norm3({ x: q.y - p.y, y: -(q.x - p.x), z: 0 });
+    const fc = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    if (n.x * (fc.x - bx) + n.y * (fc.y - by) < 0) n = { x: -n.x, y: -n.y, z: 0 };
+    faces.push({ pts: [
+      { x: p.x, y: p.y, z: z0 }, { x: q.x, y: q.y, z: z0 },
+      { x: q.x, y: q.y, z: zt[(i + 1) % 4] }, { x: p.x, y: p.y, z: zt[i] },
+    ], n, color: sideColor });
+  }
+  const topPts = c.map((p, i) => ({ x: p.x, y: p.y, z: zt[i] }));
+  let tn = newell(topPts);
+  if (tn.z < 0) tn = { x: -tn.x, y: -tn.y, z: -tn.z };
+  faces.push({ pts: topPts, n: tn, color: topColor });
+}
+
 function levelSolids(faces, l, z){
   const masonry = l.kind === 'foundation' || l.kind === 'basement';
   const wallCol = masonry ? C3.concrete : C3.wall;
@@ -1544,19 +1597,20 @@ function levelSolids(faces, l, z){
       boxFaces(faces, r.pts, z - FLOOR_SYS, z, masonry ? C3.concrete : C3.rim, floorOf(r.floor).c3d);
   }
 
-  // walls (with door/window cuts)
+  // walls (with door/window cuts); tops may slope between different-height neighbors
   if (state.layers.walls) for (const w of l.walls){
     const v = wallVec(w);
     const half = studOf(w.stud).thickness / 2;
-    for (const seg of wallSegments(w, l)){
+    const eh = wallEndHeights(w, l);
+    const len = lengthOf(w) || 1;
+    const H = Math.max(eh.h1, eh.h2);
+    const topAt = t => eh.h1 + (eh.h2 - eh.h1) * (t / len);
+    for (const seg of wallSegments(w, l, H)){
       const A = pointAtT(w, seg.t0), B = pointAtT(w, seg.t1);
-      const c = [
-        { x: A.x + v.nx * half, y: A.y + v.ny * half },
-        { x: B.x + v.nx * half, y: B.y + v.ny * half },
-        { x: B.x - v.nx * half, y: B.y - v.ny * half },
-        { x: A.x - v.nx * half, y: A.y - v.ny * half },
-      ];
-      boxFaces(faces, c, z + seg.z0, z + seg.z1, wallCol, wallTop);
+      const reachesTop = seg.z1 >= H - 0.01;
+      const zA = reachesTop ? topAt(seg.t0) : seg.z1;
+      const zB = reachesTop ? topAt(seg.t1) : seg.z1;
+      slopedBoxFaces(faces, A, B, v.nx, v.ny, half, z + seg.z0, z + zA, z + zB, wallCol, wallTop);
     }
     // opening fillers
     if (state.layers.openings) for (const o of l.openings.filter(o => o.wallId === w.id)){
@@ -1578,14 +1632,16 @@ function levelSolids(faces, l, z){
     }
   }
 
-  // corner posts fill the notch where two wall boxes meet at a shared endpoint
+  // corner posts fill the notch where two wall boxes meet at a shared endpoint;
+  // their height follows the wall's *end* height so sloped corners stay clean
   const posts = new Map();
   if (state.layers.walls) for (const w of l.walls){
-    for (const [x, y] of [[w.x1, w.y1], [w.x2, w.y2]]){
+    const eh = wallEndHeights(w, l);
+    for (const [x, y, hh] of [[w.x1, w.y1, eh.h1], [w.x2, w.y2, eh.h2]]){
       const key = Math.round(x * 2) + ',' + Math.round(y * 2);
       const e = posts.get(key) || { x, y, t: 0, h: 0, count: 0 };
       e.t = Math.max(e.t, studOf(w.stud).thickness);
-      e.h = Math.max(e.h, heightOf(w.height || l.height).inches);
+      e.h = Math.max(e.h, hh);
       e.count++;
       posts.set(key, e);
     }
@@ -1714,10 +1770,10 @@ function boxFaces(faces, c, z0, z1, sideColor, topColor, alpha){
   }
   faces.push({ pts: c.map(p => ({ x: p.x, y: p.y, z: z1 })), n: { x: 0, y: 0, z: 1 }, color: topColor, alpha });
 }
-function wallSegments(w, lvl){
+function wallSegments(w, lvl, Hovr){
   const l = lvl || activeLevel();
   const len = lengthOf(w);
-  const H = heightOf(w.height || l.height).inches;
+  const H = Hovr || heightOf(w.height || l.height).inches;
   // hidden openings layer = solid walls
   const ops = (state.layers.openings ? l.openings : [])
     .filter(o => o.wallId === w.id).sort((a, b) => a.pos - b.pos);
@@ -2336,6 +2392,11 @@ function showCtxMenu(x, y, hit){
     add(cmChips(STUDS, o => o.id === obj.stud, o => chg(w => w.stud = o.id)));
     add(cmEl('cm-title', 'Wall height'));
     add(cmChips(HEIGHTS, o => o.id === (obj.height || activeLevel().height), o => chg(w => w.height = o.id)));
+    add(cmEl('cm-title', 'Top edge'));
+    add(cmChips(
+      [{ id: 'auto', label: 'Slope to neighbors' }, { id: 'flat', label: 'Always flat' }],
+      o => (obj.slope === 'flat' ? 'flat' : 'auto') === o.id,
+      o => chg(w => w.slope = o.id)));
     add(cmEl('cm-sep'));
     add(cmItem('Set exact length…', () => {
       const v = parseLen(prompt('Wall length:', fmtFI(lengthOf(obj))));
@@ -2965,6 +3026,11 @@ function renderProps(){
     html += '<label class="field">Exact length</label><input type="text" id="ppLen" placeholder="12\' 6&quot;">';
     html += '<label class="field">Stud</label><select id="ppStud">' + optionsHtml(STUDS, obj.stud) + '</select>';
     html += '<label class="field">Height</label><select id="ppHeight">' + optionsHtml(HEIGHTS, obj.height) + '</select>';
+    html += '<label class="field">Top edge</label><select id="ppTop">'
+      + optionsHtml([{ id: 'auto', label: 'Auto — slope to neighbors' }, { id: 'flat', label: 'Always flat' }],
+        obj.slope === 'flat' ? 'flat' : 'auto') + '</select>';
+    const eh = wallEndHeights(obj);
+    if (eh.sloped) html += propLine('Slopes', fmtFI(eh.h1) + ' → ' + fmtFI(eh.h2));
   } else if (type === 'opening'){
     $('propsTitle').textContent = obj.type === 'door' ? 'Door' : 'Window';
     const widths = obj.type === 'door' ? DOOR_WIDTHS : WIN_WIDTHS;
@@ -3019,6 +3085,7 @@ function renderProps(){
   });
   on('ppStud', 'change', e => mutateSel(o => o.stud = e.target.value));
   on('ppHeight', 'change', e => mutateSel(o => o.height = e.target.value));
+  on('ppTop', 'change', e => mutateSel(o => o.slope = e.target.value));
   on('ppOW', 'change', e => mutateSel(o => {
     o.width = +e.target.value;
     const w = doc.walls.find(x => x.id === o.wallId);
