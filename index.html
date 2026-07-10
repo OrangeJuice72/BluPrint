@@ -649,18 +649,21 @@ const STAIR_KINDS = [
 // bounding box. Returns step/landing rects, a walk-line path, and metrics.
 function stairLayout(st){
   const w = st.width, t = st.tread, rise = st.rise;
-  const n = Math.max(3, Math.round(rise / 7.5)); // target ~7.5" risers
+  const n = Math.max(3, Math.round(rise / 7.5)); // risers, targeting ~7.5"
   const riser = rise / n;
   const rects = [], path = [];
   const step = (x0, y0, x1, y1, z) => rects.push({ x0, y0, x1, y1, z });
+  // n risers have n−1 treads: the last riser steps onto the upper floor itself
   if (st.kind === 'straight'){
-    const run = n * t;
-    for (let i = 0; i < n; i++)
+    const treads = n - 1;
+    const run = treads * t;
+    for (let i = 0; i < treads; i++)
       step(-w / 2, run / 2 - (i + 1) * t, w / 2, run / 2 - i * t, riser * (i + 1));
     path.push({ x: 0, y: run / 2 }, { x: 0, y: -run / 2 });
   } else if (st.kind === 'l'){
-    const n1 = Math.max(1, Math.min(st.split || Math.floor(n / 2), n - 2));
-    const n2 = n - n1 - 1; // landing counts as one riser
+    // n1 treads up + landing (one riser) + n2 treads up; floor takes the last riser
+    const n1 = Math.max(1, Math.min(st.split || Math.floor(n / 2), n - 3));
+    const n2 = Math.max(1, n - n1 - 2);
     const run1 = n1 * t, run2 = n2 * t;
     const sgn = st.turn === 'left' ? -1 : 1;
     for (let i = 0; i < n1; i++)
@@ -672,8 +675,8 @@ function stairLayout(st){
     }
     path.push({ x: 0, y: w / 2 + run1 }, { x: 0, y: 0 }, { x: sgn * (w / 2 + run2), y: 0 });
   } else { // 'u' switchback
-    const n1 = Math.max(1, Math.min(st.split || Math.floor(n / 2), n - 2));
-    const n2 = n - n1 - 1;
+    const n1 = Math.max(1, Math.min(st.split || Math.floor(n / 2), n - 3));
+    const n2 = Math.max(1, n - n1 - 2);
     const run1 = n1 * t, run2 = n2 * t;
     const sgn = st.turn === 'left' ? -1 : 1;
     const xl0 = sgn === 1 ? -w : 0, xl1 = sgn === 1 ? 0 : w; // lower flight lane
@@ -1712,8 +1715,11 @@ function drawStairs(g, T, st, sel){
   g.restore();
   if (sel && st.id !== '_ghost'){
     const a = st.rot * Math.PI / 180;
-    drawRotLabel(g, T, p.x, p.y, a, fmtFI(st.width),
-      -(L.d / 2 * s + 13 * T.k), T.th.furnSel, { kind: 'stairW', obj: st });
+    // footprint across the top; editable flight width down the side
+    drawRotLabel(g, T, p.x, p.y, a, fmtFI(L.w) + ' × ' + fmtFI(L.d),
+      -(L.d / 2 * s + 13 * T.k), T.th.furnSel);
+    drawRotLabel(g, T, p.x, p.y, a + Math.PI / 2, 'width ' + fmtFI(st.width),
+      -(L.w / 2 * s + 13 * T.k), T.th.furnSel, { kind: 'stairW', obj: st });
   }
 }
 
@@ -2803,6 +2809,13 @@ function showCtxMenu(x, y, hit){
     add(cmEl('cm-title', 'Staircase'));
     add(cmEl('cm-title', 'Type'));
     add(cmChips(STAIR_KINDS, o => o.id === obj.kind, o => chg(st => st.kind = o.id)));
+    add(cmEl('cm-title', 'Flight width'));
+    add(cmChips([36, 42, 48, 60].map(w => ({ id: w, label: w + '"' })),
+      o => o.id === obj.width, o => chg(st => st.width = o.id)));
+    add(cmItem('Custom width…', () => {
+      const v = parseLen(prompt('Flight width:', fmtFI(obj.width)));
+      if (v && v >= 24) chg(st => st.width = v);
+    }));
     add(cmEl('cm-sep'));
     add(cmItem('Rotate 90°', () => chg(st => st.rot = (st.rot + 90) % 360)));
     if (obj.kind !== 'straight')
@@ -3150,8 +3163,10 @@ window.addEventListener('mousemove', e => {
 function handleDrag(p){
   const d = state.drag;
   const dx = p.x - d.sx, dy = p.y - d.sy;
-  const snapDelta = (px, py) => {
-    if (!state.snapGrid) return { dx, dy };
+  // fixtures & runs follow the rough-in snap toggle; everything else the grid snap
+  const snapDelta = (px, py, enabled) => {
+    if (enabled === undefined) enabled = state.snapGrid;
+    if (!enabled) return { dx, dy };
     const g = state.grid;
     return { dx: Math.round((px + dx) / g) * g - px, dy: Math.round((py + dy) / g) * g - py };
   };
@@ -3175,11 +3190,13 @@ function handleDrag(p){
     const sd = snapDelta(d.orig.pts[0].x, d.orig.pts[0].y);
     d.obj.pts = d.orig.pts.map(pt => ({ x: pt.x + sd.dx, y: pt.y + sd.dy }));
   } else if (d.kind === 'dim' || d.kind === 'run'){
-    const sd = snapDelta(d.orig.x1, d.orig.y1);
+    const sd = snapDelta(d.orig.x1, d.orig.y1,
+      d.kind === 'run' ? state.fixSnap : undefined);
     d.obj.x1 = d.orig.x1 + sd.dx; d.obj.y1 = d.orig.y1 + sd.dy;
     d.obj.x2 = d.orig.x2 + sd.dx; d.obj.y2 = d.orig.y2 + sd.dy;
   } else if (d.kind === 'text' || d.kind === 'stair' || d.kind === 'fixture'){
-    const sd = snapDelta(d.orig.x, d.orig.y);
+    const sd = snapDelta(d.orig.x, d.orig.y,
+      d.kind === 'fixture' ? state.fixSnap : undefined);
     d.obj.x = d.orig.x + sd.dx; d.obj.y = d.orig.y + sd.dy;
   } else if (d.kind === 'multi'){
     let ddx = dx, ddy = dy;
@@ -3485,15 +3502,16 @@ function renderProps(){
   } else if (type === 'stair'){
     const L = stairLayout(obj);
     $('propsTitle').textContent = 'Staircase';
-    html += propLine('Steps', L.n + ' @ ' + L.riser.toFixed(2) + '" rise');
+    html += propLine('Risers', L.n + ' @ ' + L.riser.toFixed(2) + '"');
+    html += propLine('Treads', L.rects.filter(r => !r.landing).length + ' @ ' + obj.tread + '"');
     html += propLine('Footprint', fmtFI(L.w) + ' × ' + fmtFI(L.d));
     html += '<label class="field">Type</label><select id="ppSKind">' + optionsHtml(STAIR_KINDS, obj.kind) + '</select>';
     html += '<div class="row"><div><label class="field">Width (in)</label><input type="number" id="ppSW" value="' + obj.width + '" step="2"></div>'
       + '<div><label class="field">Tread (in)</label><input type="number" id="ppST" value="' + obj.tread + '" step="0.5"></div></div>';
     html += '<label class="field">Total rise (floor to floor)</label><input type="text" id="ppSRise" value="' + fmtFI(obj.rise) + '">';
     if (obj.kind !== 'straight'){
-      html += '<label class="field">Steps before turn</label><input type="number" id="ppSSplit" value="'
-        + Math.max(1, Math.min(obj.split || Math.floor(L.n / 2), L.n - 2)) + '" min="1" max="' + (L.n - 2) + '">';
+      html += '<label class="field">Treads before turn</label><input type="number" id="ppSSplit" value="'
+        + Math.max(1, Math.min(obj.split || Math.floor(L.n / 2), L.n - 3)) + '" min="1" max="' + (L.n - 3) + '">';
       html += '<button class="btn" id="ppSTurn" style="margin-top:8px">Turn: ' + (obj.turn === 'left' ? 'left ↰' : 'right ↱') + '</button>';
     }
     html += '<button class="btn" id="ppR90" style="margin-top:6px">Rotate 90° (R)</button>';
