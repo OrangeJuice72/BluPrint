@@ -102,6 +102,7 @@
     display: grid; place-items: center; letter-spacing: .5px;
   }
   .card.active .glyph { color: var(--accent); }
+  .cards .snapRow { grid-column: 1 / -1; margin: 3px 0 0; font-size: 11.5px; }
   .sublvl {
     display: flex; align-items: center; gap: 6px; padding: 3px 6px 3px 20px;
     font-size: 11.5px; color: var(--ink); cursor: pointer; border-radius: 7px;
@@ -568,6 +569,8 @@ const FIXTURES = {
   fan:      { label: 'Ceiling fan',  glyph: 'CF',  w: 20, d: 20 },
   panel:    { label: 'Panel',        glyph: 'PNL', w: 16, d: 6  },
   post:     { label: 'Post 6×6',     glyph: '6×6', w: 6,  d: 6  },
+  post4:    { label: 'Post 4×4',     glyph: '4×4', w: 4,  d: 4  },
+  awning:   { label: 'Awning',       glyph: '◠',   w: 96, d: 48 },
 };
 const RUN_KINDS = {
   pipe: { label: 'Pipe run', glyph: '∿', color: '#2b7de9', dash: [7, 5], width: 2 },
@@ -575,10 +578,14 @@ const RUN_KINDS = {
   rail: { label: 'Railing',  glyph: '▭', color: '#6b7280', dash: [],     width: 3 },
 };
 const MODE_TOOLS = {
-  plumb: { title: 'Plumbing',   fixtures: ['toilet', 'sink', 'tub', 'shower', 'wh', 'drain'], runs: ['pipe'] },
-  elec:  { title: 'Electrical', fixtures: ['outlet', 'gfci', 'switch', 'light', 'recessed', 'fan', 'panel'], runs: ['wire'] },
-  deck:  { title: 'Deck',       fixtures: ['post'], runs: ['rail'], extra: true },
+  plumb: { title: 'Plumbing',     fixtures: ['toilet', 'sink', 'tub', 'shower', 'wh', 'drain'], runs: ['pipe'] },
+  elec:  { title: 'Electrical',   fixtures: ['outlet', 'gfci', 'switch', 'light', 'recessed', 'fan', 'panel'], runs: ['wire'] },
+  deck:  { title: 'Deck & porch', fixtures: ['post4', 'post', 'awning'], runs: ['rail'], extra: true },
 };
+const DECK_BUILDS = [
+  { id: 'wood',     label: 'Wood deck' },
+  { id: 'concrete', label: 'Concrete porch' },
+];
 const DOOR_HEAD = 80; // top of doors & windows (inches)
 
 /* -------- Levels -------- */
@@ -766,6 +773,8 @@ const state = {
   mode: 'build',
   fixKind: 'toilet', fixGhost: null,   // fixture placement (plumb/elec/deck modes)
   runKind: 'pipe', runDraw: null,      // pipe/wire/rail line being drawn
+  fixSnap: true,                       // rough-ins: snap to grid, or free-place
+  deckBuild: 'wood',                   // deck tool builds a wood deck or concrete porch
   stud: '2x4', height: '8', doorW: 36, winW: 48,
   joist: 'auto', joistOC: 16,   // 'auto' = size each room's joists from the span chart
   scale: '1/4', grid: 12, snapGrid: true, snapEnds: true,
@@ -1004,11 +1013,12 @@ function fixtureAt(wx, wy){
   for (let i = doc.fixtures.length - 1; i >= 0; i--){
     const f = doc.fixtures[i];
     const spec = FIXTURES[f.kind] || { w: 12, d: 12 };
+    const fw = f.w || spec.w, fd = f.d || spec.d;
     const a = -(f.rot || 0) * Math.PI / 180;
     const dx = wx - f.x, dy = wy - f.y;
     const lx = dx * Math.cos(a) - dy * Math.sin(a);
     const ly = dx * Math.sin(a) + dy * Math.cos(a);
-    if (Math.abs(lx) <= spec.w / 2 + 2 && Math.abs(ly) <= spec.d / 2 + 2) return f;
+    if (Math.abs(lx) <= fw / 2 + 2 && Math.abs(ly) <= fd / 2 + 2) return f;
   }
   return null;
 }
@@ -1535,7 +1545,7 @@ function drawFixture(g, T, f, sel){
   const spec = FIXTURES[f.kind] || { w: 12, d: 12, glyph: '?' };
   const p = tw2s(T, f.x, f.y);
   const s = T.s;
-  const w = spec.w * s, d = spec.d * s;
+  const w = (f.w || spec.w) * s, d = (f.d || spec.d) * s;
   const col = sel ? T.th.furnSel : T.th.furnLine;
   g.save();
   g.translate(p.x, p.y);
@@ -1619,11 +1629,22 @@ function drawFixture(g, T, f, sel){
       g.fillStyle = col;
       g.fillRect(-w / 2, -d / 2, w, d);
       break;
-    case 'post':
+    case 'post': case 'post4':
       g.beginPath(); g.rect(-w / 2, -d / 2, w, d); g.fill(); g.stroke();
       g.beginPath();
       g.moveTo(-w / 2, -d / 2); g.lineTo(w / 2, d / 2);
       g.moveTo(w / 2, -d / 2); g.lineTo(-w / 2, d / 2);
+      g.stroke();
+      break;
+    case 'awning':
+      // overhead structure: dashed outline + slope hatch, per plan convention
+      g.setLineDash([5 * T.k, 4 * T.k]);
+      g.strokeRect(-w / 2, -d / 2, w, d);
+      g.setLineDash([]);
+      g.beginPath();
+      for (let x = -w / 2 + w / 6; x < w / 2 - 1; x += w / 6){
+        g.moveTo(x, -d / 2); g.lineTo(x - d * 0.25, d / 2);
+      }
       g.stroke();
       break;
     default:
@@ -1922,6 +1943,34 @@ function levelSolids(faces, l, z){
       { x: e.x - h, y: e.y - h }, { x: e.x + h, y: e.y - h },
       { x: e.x + h, y: e.y + h }, { x: e.x - h, y: e.y + h },
     ], z, z + e.h, wallCol, wallTop);
+  }
+
+  // deck hardware is real structure: posts, awnings, railings show in 3D
+  if (state.layers.fixtures){
+    for (const f of l.fixtures){
+      const spec = FIXTURES[f.kind];
+      if (!spec || (f.kind !== 'post' && f.kind !== 'post4' && f.kind !== 'awning')) continue;
+      const w = f.w || spec.w, d = f.d || spec.d;
+      const a = (f.rot || 0) * Math.PI / 180;
+      const cos = Math.cos(a), sin = Math.sin(a);
+      const twp = (lx, ly) => ({ x: f.x + lx * cos - ly * sin, y: f.y + lx * sin + ly * cos });
+      const corners = [twp(-w / 2, -d / 2), twp(w / 2, -d / 2), twp(w / 2, d / 2), twp(-w / 2, d / 2)];
+      if (f.kind === 'awning')
+        boxFaces(faces, corners, z + 88, z + 93, '#c96f4a', '#d97b52');
+      else
+        boxFaces(faces, corners, z, z + 42, '#a3765a', '#8f6549');
+    }
+    for (const rn of l.runs){
+      if (rn.kind !== 'rail') continue;
+      const len = Math.hypot(rn.x2 - rn.x1, rn.y2 - rn.y1) || 1;
+      const nx = -(rn.y2 - rn.y1) / len, ny = (rn.x2 - rn.x1) / len;
+      const band = h => [
+        { x: rn.x1 + nx * h, y: rn.y1 + ny * h }, { x: rn.x2 + nx * h, y: rn.y2 + ny * h },
+        { x: rn.x2 - nx * h, y: rn.y2 - ny * h }, { x: rn.x1 - nx * h, y: rn.y1 - ny * h },
+      ];
+      boxFaces(faces, band(0.75), z + 2, z + 34, '#b7987b', '#b7987b', 0.55); // baluster panel
+      boxFaces(faces, band(1.5), z + 34, z + 37, '#8f6549', '#a3765a');       // top rail
+    }
   }
 
   // staircases: one solid box per tread + landing, climbing from this floor
@@ -2373,6 +2422,7 @@ function drawFramingView(){
   if (activeLevel().kind === 'roof') drawRoofPlan(ctx, T);
 }
 function drawJoists(g, T, r){
+  if (r.deck && (r.build === 'concrete' || r.floor === 'concrete')) return; // slab, not framed
   const J = joistPlanForRoom(r);
   if (J.span < 6 || J.runLen < 6) return;
   const s = T.s;
@@ -2429,20 +2479,34 @@ function buildMaterialList(){
   const rows = [];
   const byLen = {}, byStud = {}, underspan = [];
   let rimLf = 0, subfloorSqft = 0, stemLf = 0, openings = 0, hdrLf = 0;
+  let deckSqft = 0, porchSqft = 0, post4 = 0, post6 = 0, railLf = 0, awnings = 0;
 
   doc.levels.forEach((l, i) => {
     if (l.kind === 'roof') return;
     if (l.kind !== 'foundation'){
       for (const r of l.rooms){
+        const area = polyArea(r.pts) / 144;
+        // a concrete porch is a slab — no joists, no sheet goods
+        if (r.deck && (r.build === 'concrete' || r.floor === 'concrete')){
+          porchSqft += area;
+          continue;
+        }
         const J = joistPlanForRoom(r);
         if (J.span < 6) continue;
         const key = J.size + '|' + J.stockFt;
         byLen[key] = (byLen[key] || 0) + J.count;
         if (J.undersized) underspan.push(r.name + ' — ' + l.name);
         rimLf += 2 * J.runLen / 12;
-        subfloorSqft += polyArea(r.pts) / 144;
+        if (r.deck) deckSqft += area; else subfloorSqft += area;
       }
     }
+    for (const f of l.fixtures){
+      if (f.kind === 'post4') post4++;
+      else if (f.kind === 'post') post6++;
+      else if (f.kind === 'awning') awnings++;
+    }
+    for (const rn of l.runs)
+      if (rn.kind === 'rail') railLf += Math.hypot(rn.x2 - rn.x1, rn.y2 - rn.y1) / 12;
     for (const w of l.walls){
       const len = lengthOf(w);
       const ops = l.openings.filter(o => o.wallId === w.id);
@@ -2469,6 +2533,15 @@ function buildMaterialList(){
     rows.push(['Rim / band', 'match joists', Math.ceil(rimLf) + ' lf', 'caps joist ends']);
   if (subfloorSqft > 0)
     rows.push(['Subfloor', '4×8 T&G', Math.ceil(subfloorSqft / 32) + ' sheets', Math.round(subfloorSqft) + ' ft²']);
+  if (deckSqft > 0)
+    rows.push(['Decking', '5/4×6 PT', Math.ceil(deckSqft * 12 / 5.5) + ' lf', Math.round(deckSqft) + ' ft² of deck']);
+  if (porchSqft > 0)
+    rows.push(['Porch slab', 'Concrete', Math.round(porchSqft) + ' ft²',
+      '4" slab ≈ ' + (porchSqft * (4 / 12) / 27).toFixed(1) + ' yd³']);
+  if (post4 > 0) rows.push(['Posts', '4×4 PT', post4 + ' pcs', '']);
+  if (post6 > 0) rows.push(['Posts', '6×6 PT', post6 + ' pcs', '']);
+  if (railLf > 0) rows.push(['Railing', '36" guard', Math.ceil(railLf) + ' lf', 'top rail + balusters']);
+  if (awnings > 0) rows.push(['Awnings', 'Canopy', awnings + ' pcs', '']);
   if (stemLf > 0)
     rows.push(['Foundation wall', 'Concrete', Math.ceil(stemLf) + ' lf', 'below-grade levels']);
   for (const id of Object.keys(byStud)){
@@ -2698,13 +2771,34 @@ function showCtxMenu(x, y, hit){
     add(cmChips(WIN_HEIGHTS, o => +o.id === (obj.winH || 48), o => chg(wn => wn.winH = +o.id)));
   } else if (type === 'room'){
     add(cmEl('cm-title', obj.name + ' — ' + (polyArea(obj.pts) / 144).toFixed(1) + ' ft²'));
-    add(cmEl('cm-title', 'Floor'));
-    add(cmChips(FLOORS, o => o.id === obj.floor, o => chg(r => r.floor = o.id)));
+    if (obj.deck){
+      add(cmEl('cm-title', 'Build'));
+      add(cmChips(DECK_BUILDS, o => o.id === (obj.build || 'wood'), o => chg(r => {
+        r.build = o.id;
+        r.floor = o.id === 'concrete' ? 'concrete' : 'deck';
+      })));
+    } else {
+      add(cmEl('cm-title', 'Floor'));
+      add(cmChips(FLOORS, o => o.id === obj.floor, o => chg(r => r.floor = o.id)));
+    }
     add(cmEl('cm-sep'));
     add(cmItem('Rename…', () => {
       const n = prompt('Room name:', obj.name);
       if (n !== null && n.trim()) chg(r => r.name = n.trim());
     }));
+  } else if (type === 'fixture'){
+    const spec = FIXTURES[obj.kind] || {};
+    add(cmEl('cm-title', spec.label || 'Fixture'));
+    add(cmItem('Rotate 90°', () => chg(f => f.rot = ((f.rot || 0) + 90) % 360)));
+    add(cmItem('Rotate 45°', () => chg(f => f.rot = ((f.rot || 0) + 45) % 360)));
+    add(cmItem('Set angle…', () => {
+      const v = prompt('Rotation (degrees):', String(obj.rot || 0));
+      if (v !== null && !isNaN(+v)) chg(f => f.rot = (+v) % 360);
+    }));
+  } else if (type === 'run'){
+    const spec = RUN_KINDS[obj.kind] || {};
+    add(cmEl('cm-title', (spec.label || 'Run') + ' — '
+      + fmtFI(Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1))));
   } else if (type === 'stair'){
     add(cmEl('cm-title', 'Staircase'));
     add(cmEl('cm-title', 'Type'));
@@ -2817,7 +2911,7 @@ canvas.addEventListener('mousedown', e => {
     }
     case 'deck': {
       const s = snapPoint(p.x, p.y);
-      state.roomDrag = { x1: s.x, y1: s.y, x2: s.x, y2: s.y, deck: true };
+      state.roomDrag = { x1: s.x, y1: s.y, x2: s.x, y2: s.y, deck: true, build: state.deckBuild };
       break;
     }
     case 'fixture': {
@@ -2828,7 +2922,7 @@ canvas.addEventListener('mousedown', e => {
       break;
     }
     case 'run': {
-      const s = snapPoint(p.x, p.y);
+      const s = state.fixSnap ? snapPoint(p.x, p.y) : p;
       state.runDraw = { x1: s.x, y1: s.y, x2: s.x, y2: s.y };
       break;
     }
@@ -2986,7 +3080,7 @@ window.addEventListener('mousemove', e => {
     return;
   }
   if (state.runDraw){
-    let s = snapPoint(p.x, p.y);
+    let s = state.fixSnap ? snapPoint(p.x, p.y) : p;
     let ex = s.x, ey = s.y;
     if (e.shiftKey){
       const o = applyOrtho(state.runDraw.x1, state.runDraw.y1, ex, ey);
@@ -3000,7 +3094,7 @@ window.addEventListener('mousemove', e => {
   if (state.drag){ handleDrag(p); return; }
 
   if (state.tool === 'fixture' && !onRoof){
-    const s = state.snapGrid
+    const s = state.fixSnap
       ? { x: Math.round(p.x / state.grid) * state.grid, y: Math.round(p.y / state.grid) * state.grid }
       : p;
     state.fixGhost = {
@@ -3142,10 +3236,14 @@ window.addEventListener('mouseup', e => {
       const lvl = activeLevel();
       const pts = [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }];
       if (r.deck){
-        // a deck is an open platform — floor structure, no walls
+        // an open platform — wood deck or concrete porch, no walls
+        const concrete = r.build === 'concrete';
+        const kindName = concrete ? 'Porch' : 'Deck';
         const room = {
-          id: uid(), name: 'Deck ' + (doc.rooms.filter(rm => rm.deck).length + 1),
-          floor: 'deck', deck: true, pts,
+          id: uid(),
+          name: kindName + ' ' + (doc.rooms.filter(rm => rm.deck).length + 1),
+          floor: concrete ? 'concrete' : 'deck',
+          deck: true, build: r.build || 'wood', pts,
         };
         mutate(() => doc.rooms.push(room));
         select({ type: 'room', obj: room });
@@ -3375,10 +3473,15 @@ function renderProps(){
       html += '<label class="field">Window height</label><select id="ppWH">' + optionsHtml(WIN_HEIGHTS, String(obj.winH || 48)) + '</select>';
     }
   } else if (type === 'room'){
-    $('propsTitle').textContent = 'Room';
+    $('propsTitle').textContent = obj.deck ? 'Deck / porch' : 'Room';
     html += propLine('Area', (polyArea(obj.pts) / 144).toFixed(1) + ' ft²');
     html += '<label class="field">Name</label><input type="text" id="ppName" value="' + escAttr(obj.name) + '">';
-    html += '<label class="field">Floor</label><select id="ppFloor">' + optionsHtml(FLOORS, obj.floor) + '</select>';
+    if (obj.deck){
+      html += '<label class="field">Build</label><select id="ppDeckB">'
+        + optionsHtml(DECK_BUILDS, obj.build || (obj.floor === 'concrete' ? 'concrete' : 'wood')) + '</select>';
+    } else {
+      html += '<label class="field">Floor</label><select id="ppFloor">' + optionsHtml(FLOORS, obj.floor) + '</select>';
+    }
   } else if (type === 'stair'){
     const L = stairLayout(obj);
     $('propsTitle').textContent = 'Staircase';
@@ -3405,7 +3508,11 @@ function renderProps(){
   } else if (type === 'fixture'){
     const spec = FIXTURES[obj.kind] || {};
     $('propsTitle').textContent = spec.label || 'Fixture';
-    html += propLine('Size', fmtFI(spec.w || 12) + ' × ' + fmtFI(spec.d || 12));
+    html += '<div class="row"><div><label class="field">Width (in)</label><input type="number" id="ppFXW" value="'
+      + (obj.w || spec.w || 12) + '" min="2"></div>'
+      + '<div><label class="field">Depth (in)</label><input type="number" id="ppFXD" value="'
+      + (obj.d || spec.d || 12) + '" min="2"></div></div>';
+    html += '<label class="field">Rotation (°)</label><input type="number" id="ppFXR" value="' + (obj.rot || 0) + '" step="15">';
     html += '<button class="btn" id="ppR90" style="margin-top:6px">Rotate 90° (R)</button>';
   } else if (type === 'run'){
     const spec = RUN_KINDS[obj.kind] || {};
@@ -3437,6 +3544,13 @@ function renderProps(){
   on('ppHinge', 'click', () => mutateSel(o => o.hinge = o.hinge === -1 ? 1 : -1));
   on('ppName', 'change', e => mutateSel(r => r.name = e.target.value || 'Room'));
   on('ppFloor', 'change', e => mutateSel(r => r.floor = e.target.value));
+  on('ppDeckB', 'change', e => mutateSel(r => {
+    r.build = e.target.value;
+    r.floor = r.build === 'concrete' ? 'concrete' : 'deck';
+  }));
+  on('ppFXW', 'change', e => mutateSel(f => f.w = Math.max(2, +e.target.value || f.w)));
+  on('ppFXD', 'change', e => mutateSel(f => f.d = Math.max(2, +e.target.value || f.d)));
+  on('ppFXR', 'change', e => mutateSel(f => f.rot = (+e.target.value || 0) % 360));
   on('ppSKind', 'change', e => mutateSel(st => st.kind = e.target.value));
   on('ppSW', 'change', e => mutateSel(st => st.width = Math.max(24, +e.target.value || st.width)));
   on('ppST', 'change', e => mutateSel(st => st.tread = Math.max(8, +e.target.value || st.tread)));
@@ -3480,7 +3594,7 @@ const TOOL_INFO = {
   door:   ['Door', 'click on a wall to place'],
   window: ['Window', 'click on a wall to place'],
   stairs: ['Stairs', 'click to place · R rotates · edit type in the side panel'],
-  deck:   ['Deck', 'drag a rectangle to create a deck platform'],
+  deck:   ['Deck / porch', 'drag a rectangle — wood deck or concrete porch slab'],
   fixture:['Fixture', 'click to place · R rotates · Esc to stop'],
   run:    ['Run', 'drag to draw · hold Shift for straight'],
   dim:    ['Dimension', 'click start, then end'],
@@ -3588,19 +3702,35 @@ function setMode(id){
     buildGrid.style.display = 'none';
     modeGrid.style.display = '';
     let html = '<div class="card" data-tool="select" title="Select (V)">' + SVG_SELECT + '<span>Select</span></div>';
-    if (M.extra) html += '<div class="card" data-tool="deck" title="Deck platform">' + SVG_DECK + '<span>Deck</span></div>';
+    if (M.extra){
+      html += '<div class="card" data-deckb="wood" title="Wood deck platform">' + SVG_DECK + '<span>Wood deck</span></div>';
+      html += '<div class="card" data-deckb="concrete" title="Concrete porch slab"><div class="glyph">▤</div><span>Porch slab</span></div>';
+    }
     for (const k of M.fixtures)
       html += '<div class="card" data-fixt="' + k + '"><div class="glyph">' + FIXTURES[k].glyph + '</div><span>' + FIXTURES[k].label + '</span></div>';
     for (const k of M.runs)
       html += '<div class="card" data-runt="' + k + '"><div class="glyph">' + RUN_KINDS[k].glyph + '</div><span>' + RUN_KINDS[k].label + '</span></div>';
     html += '<div class="card" data-tool="eraser" title="Eraser (E)">' + SVG_ERASER + '<span>Erase</span></div>';
+    html += '<label class="check snapRow"><input type="checkbox" id="fixSnap"'
+      + (state.fixSnap ? ' checked' : '') + '> Snap to grid (off = free place)</label>';
     modeGrid.innerHTML = html;
     modeGrid.querySelectorAll('.card[data-tool]').forEach(t =>
       t.addEventListener('click', () => setTool(t.dataset.tool)));
+    modeGrid.querySelectorAll('.card[data-deckb]').forEach(t =>
+      t.addEventListener('click', () => {
+        state.deckBuild = t.dataset.deckb;
+        setTool('deck');
+        t.classList.add('active');
+        $('ttName').textContent = t.dataset.deckb === 'concrete' ? 'Porch slab' : 'Wood deck';
+      }));
     modeGrid.querySelectorAll('.card[data-fixt]').forEach(t =>
       t.addEventListener('click', () => setFixTool(t.dataset.fixt, t)));
     modeGrid.querySelectorAll('.card[data-runt]').forEach(t =>
       t.addEventListener('click', () => setRunTool(t.dataset.runt, t)));
+    modeGrid.querySelector('#fixSnap').addEventListener('change', e => {
+      state.fixSnap = e.target.checked;
+      autosave();
+    });
   }
   buildModesMenu();
   autosave();
@@ -4085,7 +4215,8 @@ function serialize(){
     doc,
     settings: { scale: state.scale, grid: state.grid, stud: state.stud,
       doorW: state.doorW, winW: state.winW, joist: state.joist, joistOC: state.joistOC,
-      showUnder: state.showUnder, xray: state.xray, layers: state.layers, mode: state.mode },
+      showUnder: state.showUnder, xray: state.xray, layers: state.layers, mode: state.mode,
+      fixSnap: state.fixSnap },
   });
 }
 function autosave(){ try { localStorage.setItem(LS_KEY, serialize()); } catch (_){} }
@@ -4144,6 +4275,7 @@ function applyLoaded(newDoc, settings){
     if (settings.xray !== undefined) state.xray = !!settings.xray;
     if (settings.layers) Object.assign(state.layers, settings.layers);
     if (settings.mode) state.mode = settings.mode;
+    if (settings.fixSnap !== undefined) state.fixSnap = !!settings.fixSnap;
   }
   renderLevels();
   renderLayersPanel();
